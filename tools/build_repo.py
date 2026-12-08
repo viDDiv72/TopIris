@@ -11,7 +11,6 @@ Estructura de salida (se publica tal cual en GitHub Pages):
 """
 import hashlib
 import os
-import py_compile
 import shutil
 import sys
 import xml.etree.ElementTree as ET
@@ -43,7 +42,8 @@ def check(addon_id):
         for name in files:
             full = os.path.join(folder, name)
             if name.endswith(".py"):
-                py_compile.compile(full, cfile=os.devnull, doraise=True)
+                with open(full, "rb") as fh:
+                    compile(fh.read(), full, "exec")  # error de sintaxis -> se para
             elif name.endswith(".xml"):
                 ET.parse(full)
 
