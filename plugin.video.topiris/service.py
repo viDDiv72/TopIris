@@ -19,6 +19,7 @@ class ResumeTracker(object):
         self.player = player
         self.active = None
         self.seeked = False
+        self.landed = False
         self.last_save = 0
         self.pos = 0.0
         self.total = 0.0
@@ -31,7 +32,9 @@ class ResumeTracker(object):
         if playing and self.active is None and self._ours(path):
             pending = resume.take_pending()
             if pending:
-                self.active, self.seeked, self.pos, self.total = pending, False, 0.0, 0.0
+                start = float(pending.get("start") or 0)
+                # Hasta que el salto llegue de verdad, la posición buena es la guardada.
+                self.active, self.seeked, self.landed, self.pos, self.total = pending, False, start <= 0, start, 0.0
                 kodiutil.log("Reanudación: siguiendo %s (inicio %ds)" % (pending["key"], pending.get("start", 0)))
         if self.active is None:
             return
@@ -53,6 +56,13 @@ class ResumeTracker(object):
                 kodiutil.log("Reanudación: salto a %ds" % start)
             self.seeked = True
             return
+        if not self.landed:
+            # El torrent aún está cargando el salto: no se pisa el punto guardado con 0.
+            self.total = total
+            if now >= start - 10:
+                self.landed = True
+            else:
+                return
         self.pos, self.total = now, total
         if time.time() - self.last_save >= SAVE_EVERY:
             self._store()

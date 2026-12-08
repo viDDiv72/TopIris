@@ -222,10 +222,44 @@ def menu_tv():
     finish()
 
 
+MIN_PER_PAGE = 10   # si tras filtrar quedan menos, se junta la página siguiente de TMDB
+MAX_EXTRA_PAGES = 2
+
+
+def linked_rows(fetch, page):
+    """Pide páginas de TMDB y deja solo los títulos con enlaces.
+
+    Devuelve (filas, última página de TMDB usada, total de páginas)."""
+    from . import availability
+    rows, cur, total = [], page, 1
+    bg = None
+    if availability.enabled():
+        bg = xbmcgui.DialogProgressBG()
+        bg.create(kodiutil.NAME, "Buscando títulos con enlaces...")
+    try:
+        while True:
+            batch, total = fetch(cur)
+            rows.extend(availability.filter_rows(batch, bg))
+            if len(rows) >= MIN_PER_PAGE or cur >= total or cur - page >= MAX_EXTRA_PAGES or not availability.enabled():
+                break
+            cur += 1
+    finally:
+        if bg:
+            bg.close()
+    return rows, cur, total
+
+
+def _list_titles(fetch, page, next_url, limit=500):
+    rows, cur, total = linked_rows(fetch, page)
+    total = min(total, limit)
+    if not rows:
+        add_dir("[I]No hay títulos con enlaces en esta página[/I]", url(action="noop"), kodiutil.media("info"), folder=False)
+    add_titles(rows, cur, total, next_url(cur + 1))
+
+
 def show_list():
     name, page = p("name"), p_int("page", 1)
-    rows, total = tmdb.listing(name, page)
-    add_titles(rows, page, min(total, 500), url(action="list", name=name, page=page + 1))
+    _list_titles(lambda n: tmdb.listing(name, n), page, lambda n: url(action="list", name=name, page=n))
     finish("movies" if name.startswith("movie") else "tvshows" if name.startswith("tv") else "movies")
 
 
@@ -238,8 +272,7 @@ def show_genres():
 
 def show_genre():
     kind, gid, page = p("kind"), p("gid"), p_int("page", 1)
-    rows, total = tmdb.by_genre(kind, gid, page)
-    add_titles(rows, page, min(total, 500), url(action="genre", kind=kind, gid=gid, page=page + 1))
+    _list_titles(lambda n: tmdb.by_genre(kind, gid, n), page, lambda n: url(action="genre", kind=kind, gid=gid, page=n))
     finish("movies" if kind == "movie" else "tvshows")
 
 
@@ -316,18 +349,18 @@ def search_results():
     if not movies and not shows:
         add_dir("No hay resultados para «%s»" % text, url(action="search_menu"), kodiutil.media("search"))
         return finish(cache=False)
-    first = (movies or shows)[0]
-    add_dir("[B]Películas[/B] (%d+)" % len(movies) if len(movies) >= 40 else "[B]Películas[/B] (%d)" % len(movies),
-            url(action="search", kind="movie", q=text), tmdb.poster_url(movies[0].get("poster_path")) if movies else kodiutil.media("movies"))
-    add_dir("[B]Series[/B] (%d+)" % len(shows) if len(shows) >= 40 else "[B]Series[/B] (%d)" % len(shows),
-            url(action="search", kind="tv", q=text), tmdb.poster_url(shows[0].get("poster_path")) if shows else kodiutil.media("series"))
+    if movies:
+        add_dir("[B]Películas[/B] con «%s»" % text, url(action="search", kind="movie", q=text),
+                tmdb.poster_url(movies[0].get("poster_path")) or kodiutil.media("movies"))
+    if shows:
+        add_dir("[B]Series[/B] con «%s»" % text, url(action="search", kind="tv", q=text),
+                tmdb.poster_url(shows[0].get("poster_path")) or kodiutil.media("series"))
     finish(cache=False)
 
 
 def search_kind():
     kind, text, page = p("kind"), p("q", ""), p_int("page", 1)
-    rows, total = tmdb.search(kind, text, page)
-    add_titles(rows, page, total, url(action="search", kind=kind, q=text, page=page + 1))
+    _list_titles(lambda n: tmdb.search(kind, text, n), page, lambda n: url(action="search", kind=kind, q=text, page=n))
     finish("movies" if kind == "movie" else "tvshows")
 
 
@@ -414,15 +447,32 @@ def _tg_label(item):
     return "[COLOR deepskyblue][Telegram][/COLOR] [B]%s[/B] · %s — %s" % (item["quality"], torrent_finder.human_size(item["size"]), name)
 
 
-def _source_plot(meta, details):
-    return "%s\n\n%s" % (details, meta["plot"])
+def _facts(meta, season=None, episode=None, ep_name=""):
+    lines = []
+    if season is not None:
+        lines.append("[B]Episodio %dx%02d[/B]" % (season, episode) + ("\n" + ep_name if ep_name else ""))
+    if meta["year"]:
+        lines.append("[B]Año:[/B] %d" % meta["year"])
+    if meta["genres"]:
+        lines.append("[B]Género:[/B] " + ", ".join(meta["genres"][:3]))
+    if meta["rating"]:
+        lines.append("[B]Valoración:[/B] %.1f / 10" % meta["rating"])
+    if meta["duration"] and season is None:
+        lines.append("[B]Duración:[/B] %d min" % (meta["duration"] // 60))
+    if meta["cast"]:
+        lines.append("[B]Reparto:[/B] " + ", ".join(c["name"] for c in meta["cast"][:4]))
+    return "\n\n".join(lines)
 
 
 def sources_screen(kind, tmdb_id, season=None, episode=None):
+    """Ficha propia: enlaces a la izquierda, póster y sinopsis a la derecha."""
+    from . import availability, sources_window
+    # La ficha es una ventana propia: la lista de Kodi se queda donde estaba.
+    xbmcplugin.endOfDirectory(Ctx.handle, succeeded=False)
     try:
         row = tmdb.details(kind, tmdb_id)
     except TmdbError as exc:
-        return fail_dir(str(exc))
+        return kodiutil.notify(str(exc), error=True, ms=5000)
     art = _art(row)
     meta = _meta(row)
     title = meta["title"]
@@ -434,61 +484,74 @@ def sources_screen(kind, tmdb_id, season=None, episode=None):
                     ep_name = ep.get("name") or ""
                     if ep.get("overview"):
                         meta["plot"] = ep["overview"]
-                    if ep.get("still_path"):
-                        art["thumb"] = tmdb.still_url(ep["still_path"])
         except TmdbError:
             pass
 
     bg = xbmcgui.DialogProgressBG()
-    bg.create(kodiutil.NAME, "Buscando fuentes de %s..." % title)
+    bg.create(kodiutil.NAME, "Buscando enlaces de %s..." % title)
     try:
         torrents, tg_items, errors = gather(row, season, episode)
     finally:
         bg.close()
 
-    # Cabecera con la ficha y la sinopsis de TMDB
-    heading = "%s (%d)" % (title, meta["year"]) if meta["year"] else title
-    if season is not None:
-        heading = "%s · %dx%02d %s" % (title, season, episode, ep_name)
-    li = xbmcgui.ListItem("[B][COLOR gold]Sinopsis[/COLOR] · %s[/B]" % heading)
-    li.setArt(art)
-    _info(li, meta)
-    target = url(action="movie" if kind == "movie" else "show", id=tmdb_id)
-    li.addContextMenuItems([_fav_context(heading if season is None else title, target, art.get("poster", ""), None)])
-    xbmcplugin.addDirectoryItem(Ctx.handle, url(action="info", kind=kind, id=tmdb_id, s=season, e=episode), li, False)
-
-    for item in tg_items:
-        li = xbmcgui.ListItem(_tg_label(item))
-        li.setArt(art)
-        info = dict(meta)
-        info["plot"] = _source_plot(meta, "Telegram · %s · %s\n%s" % (item["quality"], torrent_finder.human_size(item["size"]), item.get("name")))
-        _info(li, info)
-        target = url(action="play_tg", kind=kind, id=tmdb_id, s=season, e=episode, fid=item["file_id"],
-                     chat=item.get("chat_id"), msg=item.get("message_id"), size=item.get("size"), name=item.get("name"))
-        xbmcplugin.addDirectoryItem(Ctx.handle, target, li, False)
-
-    for item in torrents:
-        li = xbmcgui.ListItem(_torrent_label(item))
-        li.setArt(art)
-        info = dict(meta)
-        info["plot"] = _source_plot(meta, "%s · %s · %d peers · %s%s\n%s" % (
-            item["provider"], item["quality"], item["peers"], torrent_finder.human_size(item["size"]),
-            (" · " + item["site"]) if item.get("site") else "", item.get("release")))
-        _info(li, info)
-        target = url(action="play_torrent", kind=kind, id=tmdb_id, s=season, e=episode,
-                     magnet=torrent_finder.magnet(item), title=heading)
-        xbmcplugin.addDirectoryItem(Ctx.handle, target, li, False)
-
+    if season is None or (season == 1 and episode == 1):
+        if torrents or tg_items or not errors:
+            availability.remember(kind, tmdb_id, bool(torrents or tg_items))
     if not torrents and not tg_items:
-        msg = "No hay fuentes con peers ahora mismo"
+        msg = "No hay enlaces para «%s»" % title
         if errors:
             msg += " (" + ", ".join(errors) + ")"
-        add_dir("[I]%s[/I]" % msg, url(action="noop"), kodiutil.media("info"), folder=False)
-    elif errors:
+        return kodiutil.notify(msg, ms=5000)
+    if errors:
         kodiutil.notify(", ".join(errors), ms=4000)
-    finish("episodes" if season is not None else "movies", cache=False, posters=False)
-    if xbmc.getSkinDir() == "skin.estuary":
-        xbmc.executebuiltin("Container.SetViewMode(50)")  # lista: se leen bien las fuentes y se ve póster + sinopsis
+
+    heading = "%s (%d)" % (title, meta["year"]) if meta["year"] else title
+    if season is not None:
+        heading = "%s · %dx%02d" % (title, season, episode)
+    choices = [("tg", x) for x in tg_items] + [("torrent", x) for x in torrents]
+    entries = []
+    for t, item in choices:
+        if t == "tg":
+            entries.append((_tg_label(item), "Telegram · %s" % (item.get("name") or "")))
+        else:
+            entries.append((_torrent_label(item), "%s%s · %s" % (
+                item["provider"], (" · " + item["site"]) if item.get("site") else "", item.get("release") or "")))
+    def _n(count, one, many):
+        return "%d %s" % (count, one if count == 1 else many)
+
+    parts = []
+    if tg_items:
+        parts.append("%d de Telegram" % len(tg_items))
+    if torrents:
+        parts.append(_n(len(torrents), "torrent con peers", "torrents con peers"))
+    props = {
+        "heading": "[B]%s[/B]" % heading,
+        "count": "%s · %s" % (_n(len(choices), "enlace", "enlaces"), " y ".join(parts)),
+        "poster": art.get("poster", ""),
+        "fanart": art.get("fanart", ""),
+        "plot": meta["plot"],
+        "facts": _facts(meta, season, episode, ep_name),
+    }
+    fav_target = url(action="movie" if kind == "movie" else "show", id=tmdb_id)
+    fav_title = "%s (%d)" % (title, meta["year"]) if meta["year"] else title
+
+    def add_fav():
+        kodi_favs.add(fav_title, fav_target, art.get("poster", ""))
+
+    idx = sources_window.choose(entries, props, context=add_fav)
+    if idx < 0:
+        return
+    t, item = choices[idx]
+    Ctx.params.update({"kind": kind, "id": str(tmdb_id),
+                       "s": "" if season is None else str(season), "e": "" if episode is None else str(episode)})
+    if t == "tg":
+        Ctx.params.update({"fid": str(item["file_id"]), "chat": str(item.get("chat_id") or 0),
+                           "msg": str(item.get("message_id") or 0), "size": str(item.get("size") or 0),
+                           "name": item.get("name") or ""})
+        play_tg()
+    else:
+        Ctx.params.update({"magnet": torrent_finder.magnet(item), "title": heading})
+        play_torrent()
 
 
 # =============================================================== reproducción

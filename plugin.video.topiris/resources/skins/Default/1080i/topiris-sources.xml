@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ficha de Top Iris: enlaces a la izquierda, póster y sinopsis a la derecha. -->
+<window>
+    <defaultcontrol always="true">100</defaultcontrol>
+    <coordinates>
+        <left>0</left>
+        <top>0</top>
+    </coordinates>
+    <controls>
+        <!-- Fondo: fanart oscurecido -->
+        <control type="image">
+            <left>0</left><top>0</top><width>1920</width><height>1080</height>
+            <texture>$INFO[Window.Property(fanart)]</texture>
+            <aspectratio>scale</aspectratio>
+        </control>
+        <control type="image">
+            <left>0</left><top>0</top><width>1920</width><height>1080</height>
+            <texture colordiffuse="E0080810">topiris_white.png</texture>
+        </control>
+
+        <!-- ============ Izquierda: título y enlaces ============ -->
+        <control type="label">
+            <left>60</left><top>36</top><width>1080</width><height>60</height>
+            <font>font30_title</font>
+            <textcolor>FFFFD24A</textcolor>
+            <label>$INFO[Window.Property(heading)]</label>
+            <scroll>true</scroll>
+        </control>
+        <control type="label">
+            <left>60</left><top>96</top><width>1080</width><height>40</height>
+            <font>font13</font>
+            <textcolor>B0FFFFFF</textcolor>
+            <label>$INFO[Window.Property(count)]</label>
+        </control>
+        <control type="list" id="100">
+            <left>40</left><top>150</top><width>1110</width><height>810</height>
+            <onright>101</onright>
+            <onleft>100</onleft>
+            <pagecontrol>101</pagecontrol>
+            <scrolltime tween="quadratic">200</scrolltime>
+            <orientation>vertical</orientation>
+            <itemlayout height="72" width="1110">
+                <control type="label">
+                    <left>24</left><top>0</top><width>1070</width><height>72</height>
+                    <font>font13</font>
+                    <aligny>center</aligny>
+                    <textcolor>DDFFFFFF</textcolor>
+                    <label>$INFO[ListItem.Label]</label>
+                </control>
+            </itemlayout>
+            <focusedlayout height="72" width="1110">
+                <control type="image">
+                    <left>0</left><top>2</top><width>1110</width><height>68</height>
+                    <texture colordiffuse="FF12A0D7">topiris_white.png</texture>
+                    <visible>Control.HasFocus(100)</visible>
+                </control>
+                <control type="label">
+                    <left>24</left><top>0</top><width>1070</width><height>72</height>
+                    <font>font13</font>
+                    <aligny>center</aligny>
+                    <textcolor>FFFFFFFF</textcolor>
+                    <scroll>true</scroll>
+                    <label>$INFO[ListItem.Label]</label>
+                </control>
+            </focusedlayout>
+        </control>
+        <control type="scrollbar" id="101">
+            <left>1156</left><top>150</top><width>8</width><height>810</height>
+            <texturesliderbackground colordiffuse="30FFFFFF">topiris_white.png</texturesliderbackground>
+            <texturesliderbar colordiffuse="90FFFFFF">topiris_white.png</texturesliderbar>
+            <texturesliderbarfocus colordiffuse="FF12A0D7">topiris_white.png</texturesliderbarfocus>
+            <onleft>100</onleft>
+            <orientation>vertical</orientation>
+            <showonepage>false</showonepage>
+        </control>
+        <!-- Nombre completo del enlace seleccionado -->
+        <control type="label">
+            <left>60</left><top>975</top><width>1090</width><height>80</height>
+            <font>font12</font>
+            <textcolor>A0FFFFFF</textcolor>
+            <wrapmultiline>true</wrapmultiline>
+            <label>$INFO[Container(100).ListItem.Label2]</label>
+        </control>
+
+        <!-- ============ Derecha: póster y sinopsis ============ -->
+        <control type="image">
+            <left>1210</left><top>40</top><width>670</width><height>1000</height>
+            <texture colordiffuse="A0000000">topiris_white.png</texture>
+        </control>
+        <control type="image">
+            <left>1240</left><top>70</top><width>300</width><height>450</height>
+            <texture>$INFO[Window.Property(poster)]</texture>
+            <aspectratio>keep</aspectratio>
+        </control>
+        <control type="textbox">
+            <left>1565</left><top>70</top><width>295</width><height>450</height>
+            <font>font13</font>
+            <textcolor>FFFFFFFF</textcolor>
+            <label>$INFO[Window.Property(facts)]</label>
+        </control>
+        <control type="label">
+            <left>1240</left><top>545</top><width>620</width><height>44</height>
+            <font>font13</font>
+            <textcolor>FFFFD24A</textcolor>
+            <label>[B]Sinopsis[/B]</label>
+        </control>
+        <control type="textbox">
+            <left>1240</left><top>595</top><width>620</width><height>425</height>
+            <font>font13</font>
+            <textcolor>E6FFFFFF</textcolor>
+            <autoscroll delay="6000" time="3000" repeat="8000">true</autoscroll>
+            <label>$INFO[Window.Property(plot)]</label>
+        </control>
+    </controls>
+</window>

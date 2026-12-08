@@ -1,6 +1,10 @@
 # Cambios de Top Iris
 
-## Sin publicar
+## 1.2.1~beta1
+- Ficha nueva al entrar en una película o episodio: enlaces a la izquierda y póster, datos y sinopsis a la derecha (la sinopsis ya no es una línea de la lista).
+- Las listas (populares, géneros, búsquedas…) solo muestran títulos con enlaces de Torrentio, Peerflix o Telegram. Se puede desactivar en Ajustes → Fuentes.
+- Si un título no tiene enlaces, no se abre la ficha: sale un aviso.
+- Arreglo: al parar un vídeo nada más reanudarlo ya no se pierde el punto donde ibas.
 - Canal Beta (`repository.topiris.beta`) para el equipo de pruebas; el canal Estable solo recibe versiones publicadas.
 
 ## 1.2.0

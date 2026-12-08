@@ -14,6 +14,7 @@
         <setting id="q_720" type="bool" label="720p" default="true"/>
         <setting type="lsep" label="Telegram"/>
         <setting id="tg_on" type="bool" label="Buscar también en Telegram" default="true"/>
+        <setting id="only_with_links" type="bool" label="Mostrar solo títulos con enlaces (Torrentio, Peerflix o Telegram)" default="true"/>
     </category>
     <category label="Telegram">
         <setting type="action" label="[COLOR deepskyblue]Conectar Telegram[/COLOR]" action="RunPlugin(plugin://plugin.video.topiris/?action=tg_login)" option="close"/>
