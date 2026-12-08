@@ -251,7 +251,7 @@ def show_catalog():
 
 
 def add_next(target):
-    add_dir("[B][COLOR gold]Siguiente »[/COLOR][/B]", target, kodiutil.media("next"),
+    add_dir("[B][COLOR gold]Siguiente »[/COLOR][/B]", target, kodiutil.media("siguiente"),
             plot="Ir a la página siguiente con más títulos.")
 
 

@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.1~beta5
+- Nueva flecha «Siguiente» (icono propio), siempre al final de la página, centrada y del tamaño de un póster.
+
 ## 1.2.1~beta4
 - El icono principal nuevo ya se ve: el archivo se llama ahora `iris_icon.png` para que Kodi no siga usando la imagen antigua que tenía guardada.
 - Todas las listas terminan con «Siguiente »». Al acabar la lista de GitHub, «Siguiente» sigue con más títulos con enlaces, sin repetir los ya mostrados.
