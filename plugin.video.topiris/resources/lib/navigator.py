@@ -201,7 +201,7 @@ def add_titles(rows, page, total, next_target):
     for row in rows:
         add_title(row, favs)
     if page < total:
-        add_dir("[B]Página siguiente[/B] (%d/%d)" % (page + 1, total), next_target, kodiutil.media("next"))
+        add_next(next_target)
 
 
 # =============================================================== menús
@@ -241,9 +241,18 @@ def show_catalog():
         add_title(row, favs)
     pages = (len(rows) + PER_PAGE - 1) // PER_PAGE
     if page < pages:
-        add_dir("[B]Página siguiente[/B] (%d de %d)" % (page + 1, pages), url(action="cat", name=name, page=page + 1),
-                kodiutil.media("next"))
+        add_next(url(action="cat", name=name, page=page + 1))
+    else:
+        # Se acabó la lista de GitHub: «Siguiente» sigue con más títulos comprobados en el momento
+        # (sin repetir los que ya salieron).
+        fallback = CATALOG_FALLBACK.get(name, "movie_popular")
+        add_next(url(action="list", name=fallback, page=1, skip=name))
     finish(content)
+
+
+def add_next(target):
+    add_dir("[B][COLOR gold]Siguiente »[/COLOR][/B]", target, kodiutil.media("next"),
+            plot="Ir a la página siguiente con más títulos.")
 
 
 def menu_movies():
@@ -318,12 +327,21 @@ def _list_titles(fetch, page, next_url, limit=500):
     for row in rows:
         add_title(row, favs)
     if cur < total:
-        add_dir("[B]Página siguiente[/B]", next_url(cur + 1), kodiutil.media("next"))
+        add_next(next_url(cur + 1))
 
 
 def show_list():
-    name, page = p("name"), p_int("page", 1)
-    _list_titles(lambda n: tmdb.listing(name, n), page, lambda n: url(action="list", name=name, page=n))
+    name, page, skip = p("name"), p_int("page", 1), p("skip")
+    fetch = lambda n: tmdb.listing(name, n)  # noqa: E731
+    if skip:
+        # Continuación de una lista de GitHub: fuera lo que ya salió en ella.
+        from . import catalog
+        known = {"%s:%s" % (r.get("media_type"), r.get("id")) for r in (catalog.load(skip) or [])}
+
+        def fetch(n):
+            found, pages = tmdb.listing(name, n)
+            return [r for r in found if "%s:%s" % (r.get("media_type"), r.get("id")) not in known], pages
+    _list_titles(fetch, page, lambda n: url(action="list", name=name, page=n, skip=skip))
     finish("movies" if name.startswith("movie") else "tvshows" if name.startswith("tv") else "movies")
 
 

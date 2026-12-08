@@ -1,5 +1,10 @@
 # Cambios de Iris
 
+## 1.2.1~beta4
+- El icono principal nuevo ya se ve: el archivo se llama ahora `iris_icon.png` para que Kodi no siga usando la imagen antigua que tenía guardada.
+- Todas las listas terminan con «Siguiente »». Al acabar la lista de GitHub, «Siguiente» sigue con más títulos con enlaces, sin repetir los ya mostrados.
+- Caché de GitHub más paciente con Torrentio y Peerflix: va más despacio y, si la frenan, espera y reintenta.
+
 ## 1.2.1~beta3
 - El add-on se llama ahora **Iris** (antes Top Iris), con icono principal e iconos de sección nuevos.
 - Menú principal con solo cinco opciones: Películas, Estrenos, Series, Buscar película o serie y Seguir viendo. Los Ajustes están en la pulsación larga de cualquier opción.

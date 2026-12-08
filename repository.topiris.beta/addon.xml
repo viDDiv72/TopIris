@@ -14,7 +14,7 @@
         <description lang="en_GB">For the test device only. Iris updates with every beta and with every published version.</description>
         <platform>all</platform>
         <assets>
-            <icon>icon.png</icon>
+            <icon>iris_icon.png</icon>
             <fanart>fanart.jpg</fanart>
         </assets>
     </extension>

@@ -90,7 +90,7 @@ def build(out, plugin_root):
     for src, addon_id, version in infos:
         zip_path = os.path.join(out, addon_id, "%s-%s.zip" % (addon_id, version))
         make_zip(src, addon_id, zip_path)
-        for asset in ("icon.png", "fanart.jpg"):
+        for asset in ("iris_icon.png", "icon.png", "fanart.jpg"):
             if os.path.exists(os.path.join(src, asset)):
                 shutil.copy2(os.path.join(src, asset), os.path.join(out, addon_id, asset))
         if addon_id in REPOS:

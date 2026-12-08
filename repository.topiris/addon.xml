@@ -14,7 +14,7 @@
         <description lang="en_GB">Install this repository once and Kodi will update Iris automatically whenever a new version is published.</description>
         <platform>all</platform>
         <assets>
-            <icon>icon.png</icon>
+            <icon>iris_icon.png</icon>
             <fanart>fanart.jpg</fanart>
         </assets>
     </extension>
