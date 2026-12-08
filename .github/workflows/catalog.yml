@@ -1,0 +1,70 @@
+# Catálogo diario de Iris
+#  Cada día revisa en TMDB películas, estrenos y series, comprueba cuáles tienen
+#  enlaces en Torrentio/Peerflix y lo guarda en la rama «catalogo». El add-on lo
+#  descarga de:
+#    https://raw.githubusercontent.com/viDDiv72/TopIris/catalogo/movies.json
+#    https://raw.githubusercontent.com/viDDiv72/TopIris/catalogo/estrenos.json
+#    https://raw.githubusercontent.com/viDDiv72/TopIris/catalogo/series.json
+#  Es incremental: lo que ya tiene enlaces se recuerda siempre (state.json).
+#  La rama se reescribe cada día con un solo commit para que no crezca.
+name: Catálogo diario
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      movie_pages:
+        description: Páginas de películas de TMDB (20 por página, máx. 500)
+        default: "250"
+      estreno_pages:
+        description: Páginas de estrenos
+        default: "40"
+      series_pages:
+        description: Páginas de series
+        default: "100"
+      minutes:
+        description: Minutos máximos comprobando enlaces
+        default: "300"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalogo
+  cancel-in-progress: false
+
+jobs:
+  catalogo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Traer el catálogo anterior
+        run: |
+          mkdir -p cat
+          if git fetch --depth 1 origin catalogo 2>/dev/null; then
+            git archive FETCH_HEAD | tar -x -C cat
+          fi
+          ls -la cat
+      - name: Comprobar títulos nuevos
+        run: |
+          python tools/build_catalog.py --dir cat \
+            --movie-pages "${{ inputs.movie_pages || '250' }}" \
+            --estreno-pages "${{ inputs.estreno_pages || '40' }}" \
+            --series-pages "${{ inputs.series_pages || '100' }}" \
+            --minutes "${{ inputs.minutes || '300' }}"
+      - name: Publicar en la rama catalogo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd cat
+          git init -q -b catalogo
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Catálogo $(date -u +%F)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" catalogo
+          cat info.json
