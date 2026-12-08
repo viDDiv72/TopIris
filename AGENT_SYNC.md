@@ -8,11 +8,12 @@ El usuario habla en castellano y quiere respuestas en castellano, con lenguaje s
 
 ## 1. Reglas de coordinación
 
+0. **Regla del usuario (la primera de todas):** antes de aplicar cualquier cambio (código, ajustes de Kodi, GitHub, versiones), dile al usuario qué vas a cambiar y si se aplica o no, y **espera su visto bueno**. Nada se aplica en silencio. Cada cambio aplicado queda apuntado en este archivo. Mirar registros o comprobar estados no necesita permiso.
 1. Antes de editar algo, anota en «Trabajo en curso» (sección 4) qué archivos vas a tocar y con qué agente. Al terminar, pásalo al historial (sección 6) con la versión resultante.
 2. Nunca reviertas cambios que no son tuyos. Si algo no encaja, pregunta aquí o al usuario antes.
 3. Antes de empezar: `git pull`, `git status` y leer este archivo. Si `git status` muestra cambios que no son tuyos, es que otro agente está trabajando: no los subas ni los borres.
 4. Quien sube una versión cambia `version` en `plugin.video.topiris/addon.xml`, añade su entrada en `CHANGELOG.md` (`## X.Y.Z~betaN`) y aquí.
-5. **Publicar como estable** (`X.Y.Z` sin beta) solo cuando el usuario lo diga. Las betas sí se pueden subir.
+5. **Publicar como estable** (`X.Y.Z` sin beta) solo cuando el usuario lo diga. Las betas también se suben solo con su visto bueno (regla 0).
 6. No toques la rama `catalogo` a mano: la escribe GitHub Actions (sección 5).
 7. No cambies los ids internos (`plugin.video.topiris`, `repository.topiris`, `repository.topiris.beta`) ni las direcciones de GitHub Pages: si cambian, los Kodi instalados dejan de actualizarse.
 8. Si cambias una imagen que Kodi ya tenía (iconos), ponle **otro nombre de archivo**: Kodi guarda las imágenes por ruta y seguiría mostrando la vieja.
@@ -105,6 +106,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **Regla nueva** (Claude, 08/12/2026, pedida por el usuario): avisar antes de aplicar cualquier cambio y esperar su visto bueno; todo cambio aplicado se anota aquí (regla 0).
 - **1.2.1 publicada** (Claude, 08/12/2026): betas 1~8 aprobadas por el usuario. Canal Estable = 1.2.1. Siguiente beta: 1.2.2~beta1.
 - **1.2.1~beta8** (Claude): el servicio desactiva una vez por aparato el ajuste de Kodi `filelists.showparentdiritems` (carpeta «..» arriba de las listas), apuntado en `prefs.json`. Archivo: service.py.
 - **1.2.1~beta7** (Claude): caché de GitHub con mínimo 800 por lista y publicación a medias cada 20 min; Kodi ya no comprueba en el momento al pasar de página; ficha más rápida con Peerflix saturado; creado este archivo.
