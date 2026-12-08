@@ -6,6 +6,8 @@ Solo devuelve fuentes con peers (mínimo configurable, por defecto 1).
 import json
 import re
 import threading
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -149,7 +151,7 @@ def _query(provider, base, kind, imdb_id, season, episode, bucket, errors):
     else:
         path = "/stream/movie/%s.json" % imdb_id
     url = base + path
-    for attempt in (1, 2):
+    for attempt in (1, 2, 3):
         try:
             data = _get_json(url)
             for stream in data.get("streams") or []:
@@ -160,8 +162,11 @@ def _query(provider, base, kind, imdb_id, season, episode, bucket, errors):
             return
         except Exception as exc:
             kodiutil.log("%s intento %d falló: %s" % (provider, attempt, exc))
-            if attempt == 2:
-                errors.append("%s no responde" % provider)
+            if attempt == 3:
+                busy = isinstance(exc, urllib.error.HTTPError) and exc.code == 429
+                errors.append("%s %s" % (provider, "está saturado, prueba en un rato" if busy else "no responde"))
+            elif isinstance(exc, urllib.error.HTTPError) and exc.code == 429:
+                time.sleep(3 * attempt)  # «demasiadas peticiones»: se espera antes de reintentar
 
 
 def find(kind, imdb_id, season=None, episode=None):
@@ -177,27 +182,19 @@ def find(kind, imdb_id, season=None, episode=None):
     for t in threads:
         t.join(30)
 
-    merged = {}
+    # Cada enlace va por separado con su proveedor (aunque el mismo torrent salga en
+    # Torrentio y en Peerflix). Solo se quitan repetidos dentro del mismo proveedor.
+    unique, seen = [], set()
     for item in bucket:
-        prev = merged.get(item["hash"])
-        if prev is None:
-            merged[item["hash"]] = item
-            continue
-        # Mismo torrent en ambos proveedores: nos quedamos con el dato más completo.
-        if item["provider"] not in prev["provider"]:
-            prev["provider"] += " + " + item["provider"]
-        prev["peers"] = max(prev["peers"], item["peers"])
-        prev["size"] = prev["size"] or item["size"]
-        if prev["quality"] == "?":
-            prev["quality"] = item["quality"]
-        prev["trackers"] = (prev["trackers"] + [t for t in item["trackers"] if t not in prev["trackers"]])[:12]
-        if prev.get("file_index") is None:
-            prev["file_index"] = item.get("file_index")
+        key = (item["provider"], item["hash"])
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
 
     minimum = max(1, kodiutil.setting_int("min_peers", 1))
     wanted = allowed_qualities()
-    alive = [x for x in merged.values() if x["peers"] >= minimum and x["quality"] in wanted]
-    hidden = len(merged) - len(alive)
+    alive = [x for x in unique if x["peers"] >= minimum and x["quality"] in wanted]
+    hidden = len(unique) - len(alive)
 
     mode = kodiutil.setting_int("sort_mode", 0)
     if mode == 1:
@@ -207,6 +204,93 @@ def find(kind, imdb_id, season=None, episode=None):
     else:
         alive.sort(key=lambda x: (x["peers"], QUALITY_ORDER.get(x["quality"], 0)), reverse=True)
     return alive, hidden, errors
+
+
+# --------------------------------------------------------------- comprobación rápida
+# Para filtrar listas grandes: pocas consultas a la vez y Peerflix solo si hace falta
+# (Peerflix responde «429 Too Many Requests» si se le pregunta demasiado deprisa).
+_LIMITS = {"Torrentio": threading.BoundedSemaphore(4), "Peerflix": threading.BoundedSemaphore(1)}
+_MIN_GAP = {"Torrentio": 0.0, "Peerflix": 1.0}   # segundos entre consultas
+_LAST = {}
+_COOLDOWN = {}            # proveedor -> hora hasta la que no se le pregunta (tras un 429)
+_BROKEN = set()           # proveedores que siguen saturados: no se les pregunta más en esta ronda
+_COOL_LOCK = threading.Lock()
+
+
+class RateLimited(Exception):
+    pass
+
+
+def _wait_cooldown(provider):
+    while True:
+        with _COOL_LOCK:
+            wait = _COOLDOWN.get(provider, 0) - time.time()
+        if wait <= 0:
+            return
+        time.sleep(min(wait, 1.0))
+
+
+def _quick_streams(provider, base, kind, imdb_id, season, episode):
+    if kind == "tv":
+        path = "/stream/series/%s:%d:%d.json" % (imdb_id, int(season), int(episode))
+    else:
+        path = "/stream/movie/%s.json" % imdb_id
+    for attempt in range(1, 4):
+        if provider in _BROKEN:
+            raise RateLimited(provider)
+        _wait_cooldown(provider)
+        with _LIMITS.get(provider, threading.BoundedSemaphore(1)):
+            with _COOL_LOCK:
+                gap = _LAST.get(provider, 0) + _MIN_GAP.get(provider, 0) - time.time()
+            if gap > 0:
+                time.sleep(gap)
+            with _COOL_LOCK:
+                _LAST[provider] = time.time()
+            try:
+                data = _get_json(base + path, timeout=12)
+                return [x for x in (_parse(provider, s) for s in data.get("streams") or []) if x]
+            except urllib.error.HTTPError as exc:
+                if exc.code != 429:
+                    raise
+        # 429: todos los hilos esperan un poco más cada vez antes de volver a preguntar
+        with _COOL_LOCK:
+            _COOLDOWN[provider] = max(_COOLDOWN.get(provider, 0), time.time() + 3.0 * attempt)
+    with _COOL_LOCK:
+        _BROKEN.add(provider)
+    kodiutil.log("%s sigue saturado: no se le pregunta más en esta comprobación" % provider)
+    raise RateLimited(provider)
+
+
+def reset_limits():
+    """Nueva ronda de comprobaciones: se vuelve a preguntar a todos."""
+    with _COOL_LOCK:
+        _BROKEN.clear()
+
+
+def has_links(kind, imdb_id, season=None, episode=None):
+    """Devuelve (resultado, guardable).
+
+    resultado: True / False, o None si Torrentio no respondió (no se sabe nada).
+    guardable: False si algún proveedor no respondió y el «no» no es seguro."""
+    if not imdb_id:
+        return False, True
+    minimum = max(1, kodiutil.setting_int("min_peers", 1))
+    wanted = allowed_qualities()
+    sure = True
+    asked = 0
+    for provider, base in sorted(providers(), key=lambda pb: pb[0] != "Torrentio"):
+        try:
+            items = _quick_streams(provider, base, kind, imdb_id, season, episode)
+            asked += 1
+        except Exception as exc:
+            kodiutil.log("Comprobación %s: %s" % (provider, exc))
+            sure = False
+            continue
+        if any(x["peers"] >= minimum and x["quality"] in wanted for x in items):
+            return True, True
+    if not asked:
+        return None, False
+    return False, sure
 
 
 def magnet(item):

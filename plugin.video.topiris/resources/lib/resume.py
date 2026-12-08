@@ -43,6 +43,21 @@ def save(key, pos, total, extra=None):
     return entry
 
 
+def mark(key, watched, extra=None):
+    """Marca a mano un episodio o película como visto / no visto."""
+    data = _all()
+    entry = data.get(key) or {}
+    entry.update(extra or {})
+    entry.update({"watched": bool(watched), "pos": 0.0, "ts": time.time()})
+    entry.setdefault("total", 0.0)
+    data[key] = entry
+    kodiutil.write_json(STORE, data)
+
+
+def is_watched(entry):
+    return bool(entry) and bool(entry.get("watched"))
+
+
 def forget(key):
     data = _all()
     if key in data:

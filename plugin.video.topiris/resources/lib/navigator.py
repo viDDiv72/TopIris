@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Pantallas y rutas de Top Iris."""
 import threading
+import time
 import urllib.parse
 
 import xbmc
@@ -12,6 +13,7 @@ from . import elementum_link, kodi_favs, kodiutil, resume, torrent_finder
 from .catalog_tmdb import TmdbError
 
 BASE = "plugin://%s/" % kodiutil.ADDON_ID
+SEEN_MARK = ""  # la marca la pone Kodi (✓ de visto); el texto «(visto)» va al final
 HISTORY_FILE = "search_history.json"
 
 
@@ -52,7 +54,7 @@ def add_dir(label, target, icon=None, folder=True, plot="", context=None):
 ESTUARY_VIEWS = {1: 51, 2: 54, 3: 500, 4: 50}  # Pósters | Póster+sinopsis | Muro | Lista
 
 
-def finish(content="", cache=True, posters=True):
+def finish(content="", cache=False, posters=True):
     if content:
         xbmcplugin.setContent(Ctx.handle, content)
     xbmcplugin.endOfDirectory(Ctx.handle, succeeded=True, cacheToDisc=cache)
@@ -171,8 +173,9 @@ def add_title(row, fav_paths):
     if kind == "movie":
         meta["progress"] = resume.get(resume.key_for("movie", row.get("id")))
     _info(li, meta)
+    fav_target = url(action="movie" if kind == "movie" else "show", id=row.get("id"), fav=1)
     li.addContextMenuItems([
-        _fav_context(label, target, art.get("poster", ""), fav_paths),
+        _fav_context(label, fav_target, art.get("poster", ""), fav_paths),
         ("Sinopsis completa", "RunPlugin(%s)" % url(action="info", kind=kind, id=row.get("id"))),
     ])
     xbmcplugin.addDirectoryItem(Ctx.handle, target, li, True)
@@ -222,39 +225,58 @@ def menu_tv():
     finish()
 
 
-MIN_PER_PAGE = 10   # si tras filtrar quedan menos, se junta la página siguiente de TMDB
-MAX_EXTRA_PAGES = 2
+PER_PAGE = 200      # pósters por página de Top Iris (solo títulos con enlaces)
+MAX_TMDB_PAGES = 30  # tope de páginas de TMDB que se miran para llenar una página
+CHUNK = 5            # páginas de TMDB que se piden a la vez
 
 
-def linked_rows(fetch, page):
-    """Pide páginas de TMDB y deja solo los títulos con enlaces.
+def linked_rows(fetch, page, limit=500, progress=True):
+    """Junta páginas de TMDB desde `page` hasta tener PER_PAGE títulos con enlaces.
 
-    Devuelve (filas, última página de TMDB usada, total de páginas)."""
+    Devuelve (filas, última página de TMDB usada, total de páginas de TMDB)."""
+    from concurrent.futures import ThreadPoolExecutor
     from . import availability
-    rows, cur, total = [], page, 1
+    rows, seen, cur, total = [], set(), page - 1, None
     bg = None
-    if availability.enabled():
+    if progress:
         bg = xbmcgui.DialogProgressBG()
         bg.create(kodiutil.NAME, "Buscando títulos con enlaces...")
     try:
-        while True:
-            batch, total = fetch(cur)
-            rows.extend(availability.filter_rows(batch, bg))
-            if len(rows) >= MIN_PER_PAGE or cur >= total or cur - page >= MAX_EXTRA_PAGES or not availability.enabled():
+        while len(rows) < PER_PAGE and cur - page + 1 < MAX_TMDB_PAGES:
+            last = min(cur + CHUNK, limit if total is None else min(total, limit), page + MAX_TMDB_PAGES - 1)
+            numbers = list(range(cur + 1, last + 1))
+            if not numbers:
                 break
-            cur += 1
+            with ThreadPoolExecutor(max_workers=CHUNK) as pool:
+                results = list(pool.map(fetch, numbers))
+            batch = []
+            for found, pages in results:
+                total = pages
+                for row in found:
+                    key = (row.get("media_type"), row.get("id"))
+                    if key not in seen:
+                        seen.add(key)
+                        batch.append(row)
+            cur = numbers[-1]
+            rows.extend(availability.filter_rows(batch, bg, len(rows), PER_PAGE))
+            if not availability.enabled() or cur >= min(total or 1, limit):
+                break
     finally:
         if bg:
             bg.close()
-    return rows, cur, total
+    # No se recorta a 200: lo que sobra del último bloque se muestra (si no, se perdería).
+    return rows, cur, min(total or 1, limit)
 
 
 def _list_titles(fetch, page, next_url, limit=500):
-    rows, cur, total = linked_rows(fetch, page)
-    total = min(total, limit)
+    rows, cur, total = linked_rows(fetch, page, limit)
     if not rows:
-        add_dir("[I]No hay títulos con enlaces en esta página[/I]", url(action="noop"), kodiutil.media("info"), folder=False)
-    add_titles(rows, cur, total, next_url(cur + 1))
+        add_dir("[I]No hay títulos con enlaces[/I]", url(action="noop"), kodiutil.media("info"), folder=False)
+    favs = kodi_favs.known_paths()
+    for row in rows:
+        add_title(row, favs)
+    if cur < total:
+        add_dir("[B]Página siguiente[/B]", next_url(cur + 1), kodiutil.media("next"))
 
 
 def show_list():
@@ -369,11 +391,25 @@ def show_seasons():
     show = tmdb.details("tv", p("id"))
     art = _art(show)
     meta = _meta(show)
+    store = kodiutil.read_json(resume.STORE, {})
     for s in show.get("seasons") or []:
         n = int(s.get("season_number") or 0)
         if n <= 0:
             continue
-        li = xbmcgui.ListItem("Temporada %d" % n + (" (%d episodios)" % s["episode_count"] if s.get("episode_count") else ""))
+        count = int(s.get("episode_count") or 0)
+        prefix = "tv:%s:%d:" % (show["id"], n)
+        seen = sum(1 for k, v in store.items() if k.startswith(prefix) and resume.is_watched(v))
+        label = "Temporada %d" % n + (" (%d episodios)" % count if count else "")
+        if count and seen >= count:
+            label = "%s%s  [COLOR limegreen]vista entera[/COLOR]" % (SEEN_MARK, label)
+        elif seen:
+            label += "  [COLOR limegreen]%d de %d vistos[/COLOR]" % (seen, count) if count else "  [COLOR limegreen]%d vistos[/COLOR]" % seen
+        li = xbmcgui.ListItem(label)
+        if count:
+            # Kodi pinta con esto la marca de «vista» o los capítulos pendientes sobre el póster
+            li.setProperty("TotalEpisodes", str(count))
+            li.setProperty("WatchedEpisodes", str(min(seen, count)))
+            li.setProperty("UnWatchedEpisodes", str(max(count - seen, 0)))
         sart = dict(art)
         if s.get("poster_path"):
             sart.update({"poster": tmdb.poster_url(s["poster_path"]), "thumb": tmdb.poster_url(s["poster_path"])})
@@ -391,8 +427,21 @@ def show_episodes():
     art = _art(show)
     for ep in data.get("episodes") or []:
         e = int(ep.get("episode_number") or 0)
+        key = resume.key_for("tv", tmdb_id, n, e)
+        progress = resume.get(key)
         label = "%dx%02d · %s" % (n, e, ep.get("name") or "Episodio %d" % e)
+        if resume.is_watched(progress):
+            label = SEEN_MARK + label + "  [COLOR limegreen](visto)[/COLOR]"
+        elif resume.resumable(progress):
+            label += "  [COLOR gold](a medias · %d %%)[/COLOR]" % int(progress["pos"] * 100 / progress["total"])
         li = xbmcgui.ListItem(label)
+        extra = {"title": "%s %dx%02d" % (tmdb.title_of(show), n, e), "poster": art.get("poster", ""),
+                 "fanart": art.get("fanart", ""), "target": url(action="episode", id=tmdb_id, s=n, e=e)}
+        if resume.is_watched(progress):
+            li.addContextMenuItems([("Marcar como no visto", "RunPlugin(%s)" % url(action="mark", key=key, w=0))])
+        else:
+            li.addContextMenuItems([("[COLOR limegreen]Marcar como visto[/COLOR]", "RunPlugin(%s)" % url(
+                action="mark", key=key, w=1, title=extra["title"], poster=extra["poster"], fanart=extra["fanart"], target=extra["target"]))])
         eart = dict(art)
         if ep.get("still_path"):
             eart["thumb"] = tmdb.still_url(ep["still_path"])
@@ -400,7 +449,7 @@ def show_episodes():
         _info(li, {"title": label, "plot": ep.get("overview") or "Sin sinopsis disponible.", "season": n, "episode": e,
                    "tvshowtitle": tmdb.title_of(show), "mediatype": "episode", "premiered": ep.get("air_date") or "",
                    "rating": ep.get("vote_average") or 0, "duration": int(ep.get("runtime") or 0) * 60,
-                   "progress": resume.get(resume.key_for("tv", tmdb_id, n, e))})
+                   "progress": progress})
         xbmcplugin.addDirectoryItem(Ctx.handle, url(action="episode", id=tmdb_id, s=n, e=e), li, True)
     finish("episodes")
 
@@ -434,7 +483,7 @@ def gather(row, season=None, episode=None):
 
 
 def _torrent_label(item):
-    color = "gold" if item["provider"].startswith("Torrentio") else "lightgreen"
+    color = "gold" if item["provider"] == "Torrentio" else "lightgreen"
     rel = item.get("release") or ""
     rel = rel if len(rel) <= 70 else rel[:67] + "..."
     return "[COLOR %s][%s][/COLOR] [B]%s[/B] · %d peers · %s — %s" % (
@@ -509,30 +558,26 @@ def sources_screen(kind, tmdb_id, season=None, episode=None):
     if season is not None:
         heading = "%s · %dx%02d" % (title, season, episode)
     choices = [("tg", x) for x in tg_items] + [("torrent", x) for x in torrents]
-    entries = []
-    for t, item in choices:
-        if t == "tg":
-            entries.append((_tg_label(item), "Telegram · %s" % (item.get("name") or "")))
-        else:
-            entries.append((_torrent_label(item), "%s%s · %s" % (
-                item["provider"], (" · " + item["site"]) if item.get("site") else "", item.get("release") or "")))
+    entries = [(_tg_label(item) if t == "tg" else _torrent_label(item), "") for t, item in choices]
     def _n(count, one, many):
         return "%d %s" % (count, one if count == 1 else many)
 
     parts = []
     if tg_items:
         parts.append("%d de Telegram" % len(tg_items))
-    if torrents:
-        parts.append(_n(len(torrents), "torrent con peers", "torrents con peers"))
+    for name in ("Torrentio", "Peerflix"):
+        count = sum(1 for x in torrents if x["provider"] == name)
+        if count:
+            parts.append("%d de %s" % (count, name))
     props = {
         "heading": "[B]%s[/B]" % heading,
-        "count": "%s · %s" % (_n(len(choices), "enlace", "enlaces"), " y ".join(parts)),
+        "count": "%s · %s" % (_n(len(choices), "enlace", "enlaces"), " · ".join(parts)),
         "poster": art.get("poster", ""),
         "fanart": art.get("fanart", ""),
         "plot": meta["plot"],
         "facts": _facts(meta, season, episode, ep_name),
     }
-    fav_target = url(action="movie" if kind == "movie" else "show", id=tmdb_id)
+    fav_target = url(action="movie" if kind == "movie" else "show", id=tmdb_id, fav=1)
     fav_title = "%s (%d)" % (title, meta["year"]) if meta["year"] else title
 
     def add_fav():
@@ -667,6 +712,29 @@ def toggle_fav():
         xbmc.executebuiltin("Container.Refresh")
 
 
+def _came_from_outside():
+    """True si el usuario acaba de entrar en Top Iris desde fuera (lo anota el servicio).
+
+    Dos casos: el servicio aún no ha visto la entrada (lo último que vio dentro es de hace
+    más de 3 s) o la acaba de ver (marca de «entrada» de hace menos de 6 s). La marca se
+    gasta en cuanto se usa o se carga el menú principal."""
+    home = xbmcgui.Window(10000)
+    now = time.time()
+    try:
+        inside = float(home.getProperty("topiris_inside_ts") or 0)
+        entered = float(home.getProperty("topiris_entered_ts") or 0)
+    except ValueError:
+        return False
+    if not inside:
+        return False  # servicio aún sin datos
+    if now - inside > 3:
+        return True
+    if entered and now - entered < 6:
+        home.clearProperty("topiris_entered_ts")
+        return True
+    return False
+
+
 def dispatch(argv):
     Ctx.handle = int(argv[1]) if len(argv) > 1 and argv[1].lstrip("-").isdigit() else -1
     query = argv[2][1:] if len(argv) > 2 and argv[2].startswith("?") else ""
@@ -681,6 +749,15 @@ def dispatch(argv):
         "movie": lambda: sources_screen("movie", p("id")),
         "episode": lambda: sources_screen("tv", p("id"), p_int("s"), p_int("e")),
     }
+    if not action:
+        xbmcgui.Window(10000).clearProperty("topiris_entered_ts")  # ya está en el menú principal
+    elif action in folder_routes and not p("fav") and _came_from_outside():
+        # Kodi recuerda la última carpeta del addon y entra directamente en ella.
+        # Al volver a entrar desde fuera se empieza siempre por el menú principal.
+        kodiutil.log("Entrada desde fuera en «%s»: vuelvo al menú principal" % action)
+        xbmcplugin.endOfDirectory(Ctx.handle, succeeded=False)
+        xbmc.executebuiltin("Container.Update(%s,replace)" % BASE)
+        return
     if action in folder_routes:
         try:
             folder_routes[action]()
@@ -709,6 +786,10 @@ def dispatch(argv):
         kodiutil.addon().openSettings()
     elif action == "forget":
         kodiutil.write_json(HISTORY_FILE, [h for h in _history() if h != p("q")])
+        xbmc.executebuiltin("Container.Refresh")
+    elif action == "mark":
+        extra = {k: p(k) for k in ("title", "poster", "fanart", "target") if p(k)}
+        resume.mark(p("key"), p("w") == "1", extra)
         xbmc.executebuiltin("Container.Refresh")
     elif action == "forget_progress":
         resume.forget(p("key"))

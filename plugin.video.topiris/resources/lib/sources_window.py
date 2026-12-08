@@ -50,7 +50,12 @@ def choose(entries, props, context=None):
     """Muestra la ficha y devuelve el índice elegido (-1 si se sale con Atrás)."""
     win = SourcesWindow(XML, kodiutil.addon().getAddonInfo("path"), "Default", "1080i",
                         entries=entries, props=props, context=context)
-    win.doModal()
+    home = xbmcgui.Window(10000)
+    home.setProperty("topiris_dialog", "1")  # el servicio sabe que seguimos dentro de Top Iris
+    try:
+        win.doModal()
+    finally:
+        home.clearProperty("topiris_dialog")
     choice = win.choice
     del win
     return choice

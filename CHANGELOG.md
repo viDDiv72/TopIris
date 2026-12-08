@@ -1,5 +1,14 @@
 # Cambios de Top Iris
 
+## 1.2.1~beta2
+- Cada enlace va por separado con el nombre de su fuente delante: [Telegram], [Torrentio] o [Peerflix]. Ya no se juntan.
+- Quitada la línea de abajo de la ficha de enlaces (la que decía «Torrentio + Peerflix: …»).
+- Cada página de películas y series trae al menos 200 pósters con enlaces. La primera vez tarda (sale una barra de progreso); después se recuerda 24 h. Las listas principales se preparan solas en segundo plano.
+- Al abrir Top Iris siempre se entra por el menú principal, aunque la última vez salieras desde dentro de Películas.
+- Series: los capítulos vistos salen marcados (visto / a medias con su %), las temporadas dicen «N de M vistos», y con el menú contextual se puede «Marcar como visto / no visto».
+- Telegram ya no se consulta en la comprobación masiva de listas (frenaba la cuenta); se busca al entrar en cada título.
+- Si Peerflix está saturado («demasiadas peticiones»), se espera y se reintenta en vez de perder sus enlaces.
+
 ## 1.2.1~beta1
 - Ficha nueva al entrar en una película o episodio: enlaces a la izquierda y póster, datos y sinopsis a la derecha (la sinopsis ya no es una línea de la lista).
 - Las listas (populares, géneros, búsquedas…) solo muestran títulos con enlaces de Torrentio, Peerflix o Telegram. Se puede desactivar en Ajustes → Fuentes.
