@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="repository.topiris.beta" name="Iris · Repositorio [COLOR orange]Beta[/COLOR]" version="1.0.1" provider-name="Iris">
+<addon id="repository.topiris.beta" name="Iris · Repositorio [COLOR orange]Beta[/COLOR]" version="1.0.2" provider-name="Iris">
     <extension point="xbmc.addon.repository" name="Repositorio Iris Beta">
         <dir>
             <info compressed="false">https://viddiv72.github.io/TopIris/beta/addons.xml</info>
@@ -14,8 +14,8 @@
         <description lang="en_GB">For the test device only. Iris updates with every beta and with every published version.</description>
         <platform>all</platform>
         <assets>
-            <icon>iris_icon.png</icon>
-            <fanart>fanart.jpg</fanart>
+            <icon>iris_logo.png</icon>
+            <fanart>iris_fanart.jpg</fanart>
         </assets>
     </extension>
 </addon>

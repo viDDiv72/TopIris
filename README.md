@@ -19,8 +19,8 @@ reproducción de torrents con **Elementum**. Pensado para Kodi 20+ en Android TV
 1. **Ajustes → Sistema → Add-ons →** activa *Orígenes desconocidos*.
 2. **Ajustes → Explorador de archivos → Añadir fuente →** `https://viddiv72.github.io/TopIris/`
    y llámala `topiris`.
-3. **Add-ons → Instalar desde archivo zip → topiris →** `repository.topiris-1.0.1.zip`
-   (en el PC de pruebas: `repository.topiris.beta-1.0.1.zip`, y en el paso 4 elige el repositorio Beta).
+3. **Add-ons → Instalar desde archivo zip → topiris →** `repository.topiris-1.0.2.zip`
+   (en el PC de pruebas: `repository.topiris.beta-1.0.2.zip`, y en el paso 4 elige el repositorio Beta).
 4. **Add-ons → Instalar desde repositorio → Iris · Repositorio → Add-ons de vídeo → Iris → Instalar.**
 
 Desde ese momento Kodi busca actualizaciones del repositorio y actualiza Iris solo

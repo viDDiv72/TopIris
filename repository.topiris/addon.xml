@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="repository.topiris" name="Iris · Repositorio" version="1.0.1" provider-name="Iris">
+<addon id="repository.topiris" name="Iris · Repositorio" version="1.0.2" provider-name="Iris">
     <extension point="xbmc.addon.repository" name="Repositorio Iris">
         <dir>
             <info compressed="false">https://viddiv72.github.io/TopIris/addons.xml</info>
@@ -14,8 +14,8 @@
         <description lang="en_GB">Install this repository once and Kodi will update Iris automatically whenever a new version is published.</description>
         <platform>all</platform>
         <assets>
-            <icon>iris_icon.png</icon>
-            <fanart>fanart.jpg</fanart>
+            <icon>iris_logo.png</icon>
+            <fanart>iris_fanart.jpg</fanart>
         </assets>
     </extension>
 </addon>

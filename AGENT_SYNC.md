@@ -1,4 +1,4 @@
-# AGENT_SYNC.md — Coordinación de agentes en Iris (repo TopIris)
+﻿# AGENT_SYNC.md — Coordinación de agentes en Iris (repo TopIris)
 
 **Propósito:** que varios agentes (Claude, ChatGPT/Codex y otros) trabajen en este proyecto sin pisarse. **Léelo antes de cada cambio y anota el tuyo.**
 
@@ -50,7 +50,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 | `…/resources/lib/keys.py` | Claves TMDB/Telegram **del usuario, públicas a propósito** (decisión suya) |
 | `…/service.py` | Servicio: Telegram, reanudación, descarga de listas de GitHub cada 2 h |
 | `…/resources/skins/Default/1080i/topiris-sources.xml` | Ventana de enlaces (izquierda) con póster y sinopsis (derecha) |
-| `…/resources/media/` | Iconos (`iris_icon.png` es el principal; `siguiente.png`, `anterior.png`) |
+| `…/resources/media/` | Iconos de sección (el principal es `iris_logo.png` en la raíz del plugin, el fondo `iris_fanart.jpg`; `siguiente.png`, `anterior.png`) |
 | `repository.topiris/`, `repository.topiris.beta/` | Repositorios Kodi Estable y Beta |
 | `tools/build_repo.py` | Genera los canales del repositorio Kodi (lo usa el CI) |
 | `tools/build_catalog.py` | Caché diaria de títulos con enlaces (lo usa `catalog.yml`) |
@@ -110,6 +110,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
   cambios funcionales de `1.2.2~beta1` a estable para que actualicen los Kodi del
   canal Estable. Archivos: `plugin.video.topiris/addon.xml`, `CHANGELOG.md` y
   `AGENT_SYNC.md`. Validado con `build_repo.py --check`.
+- **1.2.2 publicada** (Claude, 08/12/2026, pedido por el usuario): icono principal y fanart nuevos. Para que Kodi no use la imagen vieja guardada, los archivos se renombran a `iris_logo.png` e `iris_fanart.jpg` (plugin y los dos repositorios, que suben a 1.0.2). Se actualizaron `kodiutil.py`, `tools/build_repo.py` y `README.md`. Canal Estable = 1.2.2. Siguiente beta: 1.2.3~beta1.
 - **1.2.2~beta1** (Claude, 08/12/2026, aprobado por el usuario): se canceló la carga 48065223751 y su registro mostró que Peerflix (429) frenaba todo (131 esperas de hasta 120 s; 200 títulos en 43 min). `torrent_finder.PATIENT` pasa a ser un conjunto de proveedores: en la caché solo se espera con paciencia a Torrentio; Peerflix descansa 10 min (`_BROKEN`) y su «no» dudoso se repasa al día siguiente. `build_catalog.py`: las tres listas se comprueban por turnos, publica cada 20 min por tiempo (no solo cada 200) y `reset_limits()` en el bucle. Kodi: `catalog.check_updates()` mira `info.json` al abrir el menú principal (máx. 1 vez/min) y baja las listas si cambió `updated`; el servicio lo hace cada 30 min. El usuario aprobó incluir las mejoras locales de Codex en esta beta. Archivos: torrent_finder.py, build_catalog.py, catalog.py, navigator.py, service.py, addon.xml, CHANGELOG.md.
 - **Regla nueva** (Claude, 08/12/2026, pedida por el usuario): avisar antes de aplicar cualquier cambio y esperar su visto bueno; todo cambio aplicado se anota aquí (regla 0).
 - **Mejoras locales sin publicar** (Codex, 08/12/2026): escrituras JSON atómicas

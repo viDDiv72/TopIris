@@ -7,6 +7,13 @@ Versión estable con lo probado en `1.2.2~beta1`:
 - Películas, estrenos y series se procesan por turnos y se publican avances cada 20 minutos.
 - Archivos JSON más seguros, caché anterior de TMDB cuando falla internet y esperas acotadas al buscar fuentes.
 
+## 1.2.2
+Versión publicada:
+- Icono principal y fanart nuevos (también en los repositorios, que pasan a la 1.0.2).
+- Al abrir Iris se bajan en el momento las listas nuevas de GitHub.
+- Caché de GitHub mucho más rápida (Peerflix ya no la frena) y las tres listas crecen a la vez.
+- Mejoras de Codex: archivos guardados de forma más segura, copia de TMDB de respaldo y fichas sin esperas largas.
+
 ## 1.2.2~beta1
 - Al abrir Iris se mira si GitHub tiene listas nuevas (un archivo pequeño, `info.json`) y, si las hay, se bajan en el momento. Antes se esperaba hasta 2 horas. Con Kodi encendido, el servicio también lo mira cada 30 minutos.
 - Caché de GitHub mucho más rápida: Peerflix bloqueaba a GitHub y hacía esperar a todos (de 5 min a 43 min por cada 200 títulos). Ahora, si Peerflix se satura, descansa 10 minutos y esos títulos se repasan al día siguiente; con Torrentio se sigue teniendo paciencia.

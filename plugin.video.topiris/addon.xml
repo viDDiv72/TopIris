@@ -15,8 +15,8 @@
         <platform>all</platform>
         <license>Propietaria</license>
         <assets>
-            <icon>iris_icon.png</icon>
-            <fanart>fanart.jpg</fanart>
+            <icon>iris_logo.png</icon>
+            <fanart>iris_fanart.jpg</fanart>
         </assets>
     </extension>
 </addon>
