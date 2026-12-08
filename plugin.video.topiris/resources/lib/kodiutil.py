@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Utilidades comunes de Kodi para Top Iris."""
+"""Utilidades comunes de Kodi para Iris."""
 import json
 import os
 
@@ -9,7 +9,7 @@ import xbmcgui
 import xbmcvfs
 
 ADDON_ID = "plugin.video.topiris"
-NAME = "Top Iris"
+NAME = "Iris"
 
 
 def addon():
@@ -39,7 +39,7 @@ def fanart():
 
 
 def log(msg, level=xbmc.LOGINFO):
-    xbmc.log("[TopIris] %s" % msg, level)
+    xbmc.log("[Iris] %s" % msg, level)
 
 
 def setting(key, default=""):

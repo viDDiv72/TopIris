@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Puntos de reanudación propios de Top Iris (sirven para torrents y Telegram).
+"""Puntos de reanudación propios de Iris (sirven para torrents y Telegram).
 
 El plugin deja un «pendiente» justo antes de reproducir; el servicio lo recoge cuando
 arranca el vídeo, salta al punto guardado y va anotando la posición cada pocos segundos.

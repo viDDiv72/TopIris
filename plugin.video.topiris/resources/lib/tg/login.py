@@ -8,7 +8,7 @@ import xbmcgui
 from .. import kodiutil
 from . import remote
 
-TITLE = "Top Iris · Telegram"
+TITLE = "Iris · Telegram"
 
 
 def _normalize_phone(raw):
@@ -47,7 +47,7 @@ def _wait_boot():
 
 def connect():
     if not remote.alive():
-        kodiutil.ok("El servicio de Top Iris no está activo.\nReinicia Kodi y vuelve a intentarlo.", TITLE)
+        kodiutil.ok("El servicio de Iris no está activo.\nReinicia Kodi y vuelve a intentarlo.", TITLE)
         return False
     st = _wait_boot()
     if not st:
@@ -124,7 +124,7 @@ def show_status():
     try:
         st = remote.status()
     except remote.ServiceDown:
-        kodiutil.ok("El servicio de Top Iris no está activo. Reinicia Kodi.", TITLE)
+        kodiutil.ok("El servicio de Iris no está activo. Reinicia Kodi.", TITLE)
         return
     names = {"ready": "Conectado", "phone": "Esperando número", "code": "Esperando código",
              "password": "Esperando contraseña", "off": "Desconectado", "closed": "Desconectado"}

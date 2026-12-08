@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera un canal del repositorio Kodi de Top Iris.
+"""Genera un canal del repositorio Kodi de Iris.
 
     python tools/build_repo.py --check
         Solo comprueba (sintaxis Python, XML y número de versión).
@@ -111,10 +111,10 @@ def build(out, plugin_root):
     # index.html: Kodi lo lee como carpeta al usar "Añadir fuente"
     rows = "\n".join('<a href="%s">%s</a><br>' % (n, n) for n in links)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as fh:
-        fh.write("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Top Iris</title></head>"
+        fh.write("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Iris</title></head>"
                  "<body>\n%s\n</body></html>\n" % rows)
     open(os.path.join(out, ".nojekyll"), "w").close()
-    print("Canal listo en %s (Top Iris %s)" % (out, infos[0][2]))
+    print("Canal listo en %s (Iris %s)" % (out, infos[0][2]))
 
 
 def main():

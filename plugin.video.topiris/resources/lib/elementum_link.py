@@ -29,7 +29,7 @@ def build_url(magnet, kind, tmdb_id, season=None, episode=None):
         params += [("type", "episode"), ("show", str(tmdb_id)), ("season", str(season)), ("episode", str(episode)), ("tmdb", str(tmdb_id))]
     else:
         params += [("type", "movie"), ("tmdb", str(tmdb_id))]
-    # La reanudación la gestiona Top Iris; así Elementum no pregunta por su cuenta.
+    # La reanudación la gestiona Iris; así Elementum no pregunta por su cuenta.
     params.append(("doresume", "false"))
     return "plugin://%s/play?%s" % (ELEMENTUM, urllib.parse.urlencode(params, quote_via=urllib.parse.quote))
 

@@ -15,7 +15,7 @@ from . import kodiutil
 
 DEFAULT_TORRENTIO = "https://torrentio.strem.fun/providers=mejortorrent,wolfmax4k|language=spanish"
 DEFAULT_PEERFLIX = "https://addon.peerflix.mov/language=es|qualityfilter=threed,vhs,screener,unknown|sort=seed-desc"
-USER_AGENT = "Kodi TopIris/1.0"
+USER_AGENT = "Kodi Iris/1.0"
 
 EXTRA_TRACKERS = (
     "udp://tracker.opentrackr.org:1337/announce",
@@ -196,14 +196,26 @@ def find(kind, imdb_id, season=None, episode=None):
     alive = [x for x in unique if x["peers"] >= minimum and x["quality"] in wanted]
     hidden = len(unique) - len(alive)
 
-    mode = kodiutil.setting_int("sort_mode", 0)
-    if mode == 1:
-        alive.sort(key=lambda x: (QUALITY_ORDER.get(x["quality"], 0), x["peers"]), reverse=True)
-    elif mode == 2:
-        alive.sort(key=lambda x: (x["size"], x["peers"]), reverse=True)
-    else:
-        alive.sort(key=lambda x: (x["peers"], QUALITY_ORDER.get(x["quality"], 0)), reverse=True)
+    # De cada proveedor y calidad solo quedan los que más peers tienen (por defecto 2).
+    alive.sort(key=lambda x: x["peers"], reverse=True)
+    alive = best_per_quality(alive, lambda x: x["provider"])
+    alive.sort(key=lambda x: (QUALITY_ORDER.get(x["quality"], 0), x["peers"]), reverse=True)
     return alive, hidden, errors
+
+
+def per_quality():
+    return max(1, kodiutil.setting_int("per_quality", 2))
+
+
+def best_per_quality(items, group):
+    """Deja los primeros `per_quality()` de cada (grupo, calidad), respetando el orden recibido."""
+    keep, counts, out = per_quality(), {}, []
+    for item in items:
+        key = (group(item), item.get("quality"))
+        if counts.get(key, 0) < keep:
+            counts[key] = counts.get(key, 0) + 1
+            out.append(item)
+    return out
 
 
 # --------------------------------------------------------------- comprobación rápida

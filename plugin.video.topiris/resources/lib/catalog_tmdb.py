@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Cliente de TMDB para Top Iris (catálogos, búsqueda y fichas en español)."""
+"""Cliente de TMDB para Iris (catálogos, búsqueda y fichas en español)."""
 import hashlib
 import json
 import os
@@ -18,7 +18,7 @@ try:
     from .keys import TMDB_KEY as FALLBACK_KEY
 except ImportError:  # copia sin claves (código fuente de GitHub)
     FALLBACK_KEY = ""
-USER_AGENT = "Kodi TopIris/1.0"
+USER_AGENT = "Kodi Iris/1.0"
 
 
 class TmdbError(Exception):

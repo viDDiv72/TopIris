@@ -9,7 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from . import catalog_tmdb as tmdb
-from . import kodiutil, torrent_finder
+from . import catalog, kodiutil, torrent_finder
 
 STORE = "availability.json"
 TTL_YES = 24 * 3600   # con enlaces: se vuelve a comprobar a las 24 h
@@ -48,12 +48,15 @@ def filter_rows(rows, progress=None, found=0, target=0):
     if not enabled() or not rows:
         return rows
     store = kodiutil.read_json(STORE, {})
+    github = catalog.known_with_links()  # lo que GitHub ya comprobó: no se pregunta otra vez
     now = time.time()
     verdict, pending = {}, []
     for row in rows:
         k = _key(row)
         hit = store.get(k)
-        if hit and now - hit.get("ts", 0) < (TTL_YES if hit.get("ok") else TTL_NO):
+        if k in github:
+            verdict[k] = True
+        elif hit and now - hit.get("ts", 0) < (TTL_YES if hit.get("ok") else TTL_NO):
             verdict[k] = hit["ok"]
         else:
             pending.append(row)

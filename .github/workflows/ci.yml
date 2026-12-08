@@ -1,4 +1,4 @@
-# CI de Top Iris
+# CI de Iris
 #  - Cada push y cada PR: comprueba sintaxis Python, XML y número de versión.
 #  - Push a main: genera los dos canales del repositorio Kodi y los publica en
 #    GitHub Pages:
@@ -110,15 +110,15 @@ jobs:
           awk -v v="$VERSION" '
             /^## / { if (on) exit; t=$0; sub(/^## +/, "", t); sub(/ +$/, "", t); if (t == v) { on=1; next } }
             on { print }' CHANGELOG.md > notes.md
-          [ -s notes.md ] || echo "Top Iris $VERSION" > notes.md
+          [ -s notes.md ] || echo "Iris $VERSION" > notes.md
           name="${TAG#v}"
           mkdir assets
           cp "out/plugin.video.topiris/plugin.video.topiris-$VERSION.zip" "assets/plugin.video.topiris-$name.zip"
           cp out/repository.topiris-*.zip out/repository.topiris.beta-*.zip assets/
           if [ "$BETA" = "true" ]; then
-            gh release create "$TAG" assets/* --title "Top Iris $name" --notes-file notes.md \
+            gh release create "$TAG" assets/* --title "Iris $name" --notes-file notes.md \
               --target "$GITHUB_SHA" --prerelease
           else
-            gh release create "$TAG" assets/* --title "Top Iris $name" --notes-file notes.md \
+            gh release create "$TAG" assets/* --title "Iris $name" --notes-file notes.md \
               --target "$GITHUB_SHA" --latest
           fi

@@ -233,7 +233,7 @@ class LocalServer(object):
             except OSError:
                 continue
         if not self.httpd:
-            kodiutil.log("No hay puerto libre para el servidor local de Top Iris")
+            kodiutil.log("No hay puerto libre para el servidor local de Iris")
             return False
         with open(port_file(), "w") as fh:
             fh.write(str(self.port))

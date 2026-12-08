@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Pantallas y rutas de Top Iris."""
+"""Pantallas y rutas de Iris."""
 import threading
 import time
 import urllib.parse
@@ -118,9 +118,24 @@ def _info(li, data):
             pass
 
 
+_GENRES = {}
+
+
+def _genre_names(kind):
+    if kind not in _GENRES:
+        try:
+            _GENRES[kind] = {g["id"]: g["name"] for g in tmdb.genres(kind)}
+        except Exception:
+            _GENRES[kind] = {}
+    return _GENRES[kind]
+
+
 def _meta(row):
     kind = row.get("media_type")
     genre_names = [g.get("name") for g in row.get("genres") or [] if g.get("name")]
+    if not genre_names and row.get("genre_ids"):
+        names = _genre_names(kind)
+        genre_names = [names[g] for g in row["genre_ids"] if g in names]
     cast = [{"name": c.get("name"), "character": c.get("character", ""), "thumb": tmdb.still_url(c.get("profile_path"))}
             for c in ((row.get("credits") or {}).get("cast") or [])[:12]]
     ids = {"tmdb": str(row.get("id"))}
@@ -191,17 +206,44 @@ def add_titles(rows, page, total, next_target):
 
 # =============================================================== menús
 def main_menu():
-    add_dir("[B]Películas[/B]", url(action="menu_movies"), kodiutil.media("movies"), plot="Populares, en cartelera, mejor valoradas y por género.")
-    add_dir("[B]Series[/B]", url(action="menu_tv"), kodiutil.media("series"), plot="Populares, en emisión, mejor valoradas y por género.")
-    if resume.in_progress():
-        add_dir("[B][COLOR gold]Seguir viendo[/COLOR][/B]", url(action="continue"), kodiutil.media("history"),
-                plot="Películas y episodios que dejaste a medias. Continúan donde lo dejaste.")
-    add_dir("[B]Tendencias[/B]", url(action="list", name="trending"), kodiutil.media("trending"), plot="Lo más visto esta semana.")
-    add_dir("[B]Buscar película o serie[/B]", url(action="search_menu"), kodiutil.media("search"), plot="Busca por título en TMDB.")
-    add_dir("[B]Mis Favoritos de Kodi[/B]", url(action="favourites"), kodiutil.media("favourites"), folder=False,
-            plot="Abre los Favoritos de Kodi. Mantén pulsado un póster para añadirlo.")
-    add_dir("Ajustes", url(action="settings"), kodiutil.media("settings"), folder=False, plot="Fuentes, Telegram, TMDB y TMDb Helper.")
+    # Los Ajustes siguen a mano: pulsación larga (menú contextual) sobre cualquier opción.
+    settings = [("Ajustes de Iris", "RunPlugin(%s)" % url(action="settings"))]
+    add_dir("[B]Películas[/B]", url(action="cat", name="movies"), kodiutil.media("movies"),
+            plot="Todas las películas con enlaces, de la más popular a la menos.", context=settings)
+    add_dir("[B]Estrenos[/B]", url(action="cat", name="estrenos"), kodiutil.media("estrenos"),
+            plot="Películas del último año con enlaces, las más nuevas primero.", context=settings)
+    add_dir("[B]Series[/B]", url(action="cat", name="series"), kodiutil.media("series"),
+            plot="Series con enlaces, de la más popular a la menos.", context=settings)
+    add_dir("[B]Buscar película o serie[/B]", url(action="search_menu"), kodiutil.media("search"),
+            plot="Busca por título en TMDB.", context=settings)
+    add_dir("[B]Seguir viendo[/B]", url(action="continue"), kodiutil.media("history"),
+            plot="Películas y episodios que dejaste a medias. Continúan donde lo dejaste.", context=settings)
     finish(cache=False)
+
+
+# Si GitHub aún no tiene la lista (o no hay internet hacia GitHub) se hace como antes:
+# se comprueba en el momento con TMDB + Torrentio/Peerflix.
+CATALOG_FALLBACK = {"movies": "movie_popular", "estrenos": "movie_now", "series": "tv_popular"}
+
+
+def show_catalog():
+    from . import catalog
+    name, page = p("name", "movies"), p_int("page", 1)
+    content = "tvshows" if name == "series" else "movies"
+    rows = catalog.load(name)
+    if not rows:
+        fallback = CATALOG_FALLBACK.get(name, "movie_popular")
+        _list_titles(lambda n: tmdb.listing(fallback, n), page, lambda n: url(action="list", name=fallback, page=n))
+        return finish(content)
+    start = (page - 1) * PER_PAGE
+    favs = kodi_favs.known_paths()
+    for row in rows[start:start + PER_PAGE]:
+        add_title(row, favs)
+    pages = (len(rows) + PER_PAGE - 1) // PER_PAGE
+    if page < pages:
+        add_dir("[B]Página siguiente[/B] (%d de %d)" % (page + 1, pages), url(action="cat", name=name, page=page + 1),
+                kodiutil.media("next"))
+    finish(content)
 
 
 def menu_movies():
@@ -225,7 +267,7 @@ def menu_tv():
     finish()
 
 
-PER_PAGE = 200      # pósters por página de Top Iris (solo títulos con enlaces)
+PER_PAGE = 200      # pósters por página de Iris (solo títulos con enlaces)
 MAX_TMDB_PAGES = 30  # tope de páginas de TMDB que se miran para llenar una página
 CHUNK = 5            # páginas de TMDB que se piden a la vez
 
@@ -299,6 +341,9 @@ def show_genre():
 
 
 def continue_watching():
+    if not resume.in_progress():
+        add_dir("[I]No tienes nada a medias[/I]", url(action="noop"), kodiutil.media("history"), folder=False,
+                plot="Cuando dejes una película o un episodio a medias, aparecerá aquí.")
     for row in resume.in_progress():
         pct = int(row["pos"] * 100 / row["total"])
         li = xbmcgui.ListItem("%s  [COLOR gold](%s · %d %%)[/COLOR]" % (row.get("title") or row["key"], resume.clock(row["pos"]), pct))
@@ -478,6 +523,8 @@ def gather(row, season=None, episode=None):
     tg_thread.start()
     torrents, hidden, errors = torrent_finder.find(kind, tmdb.imdb_of(row), season, episode)
     tg_thread.join(90)
+    # Telegram viene ordenado por parecido con el título y tamaño: quedan los mejores de cada calidad.
+    tg_items = torrent_finder.best_per_quality(list(tg_items), lambda x: "Telegram")
     kodiutil.log("Fuentes: %d torrents con peers, %d ocultos sin peers, %d Telegram" % (len(torrents), hidden, len(tg_items)))
     return torrents, tg_items, errors
 
@@ -511,6 +558,21 @@ def _facts(meta, season=None, episode=None, ep_name=""):
     if meta["cast"]:
         lines.append("[B]Reparto:[/B] " + ", ".join(c["name"] for c in meta["cast"][:4]))
     return "\n\n".join(lines)
+
+
+SOURCE_ORDER = {"Telegram": 0, "Torrentio": 1, "Peerflix": 2}
+
+
+def _ordered_choices(tg_items, torrents):
+    """Primero todo el 4K, luego 1080p y luego 720p; dentro, Telegram, Torrentio y Peerflix."""
+    choices = [("tg", x) for x in tg_items] + [("torrent", x) for x in torrents]
+
+    def key(choice):
+        t, item = choice
+        source = "Telegram" if t == "tg" else item["provider"]
+        return (-torrent_finder.QUALITY_ORDER.get(item.get("quality"), 0), SOURCE_ORDER.get(source, 9),
+                -int(item.get("peers") or 0))
+    return sorted(choices, key=key)  # sorted es estable: Telegram mantiene su orden
 
 
 def sources_screen(kind, tmdb_id, season=None, episode=None):
@@ -557,7 +619,7 @@ def sources_screen(kind, tmdb_id, season=None, episode=None):
     heading = "%s (%d)" % (title, meta["year"]) if meta["year"] else title
     if season is not None:
         heading = "%s · %dx%02d" % (title, season, episode)
-    choices = [("tg", x) for x in tg_items] + [("torrent", x) for x in torrents]
+    choices = _ordered_choices(tg_items, torrents)
     entries = [(_tg_label(item) if t == "tg" else _torrent_label(item), "") for t, item in choices]
     def _n(count, one, many):
         return "%d %s" % (count, one if count == 1 else many)
@@ -664,7 +726,7 @@ def pick_and_play():
         torrents, tg_items, errors = gather(row, season, episode)
     finally:
         bg.close()
-    choices = [("tg", x) for x in tg_items] + [("torrent", x) for x in torrents]
+    choices = _ordered_choices(tg_items, torrents)
     if not choices:
         return kodiutil.notify("No hay fuentes con peers", ms=4000)
     labels = [_tg_label(x) if t == "tg" else _torrent_label(x) for t, x in choices]
@@ -713,7 +775,7 @@ def toggle_fav():
 
 
 def _came_from_outside():
-    """True si el usuario acaba de entrar en Top Iris desde fuera (lo anota el servicio).
+    """True si el usuario acaba de entrar en Iris desde fuera (lo anota el servicio).
 
     Dos casos: el servicio aún no ha visto la entrada (lo último que vio dentro es de hace
     más de 3 s) o la acaba de ver (marca de «entrada» de hace menos de 6 s). La marca se
@@ -743,7 +805,7 @@ def dispatch(argv):
     kodiutil.log("acción=%s %s" % (action or "menu", {k: v for k, v in Ctx.params.items() if k not in ("magnet",)}))
 
     folder_routes = {
-        "": main_menu, "menu_movies": menu_movies, "menu_tv": menu_tv, "list": show_list,
+        "": main_menu, "cat": show_catalog, "menu_movies": menu_movies, "menu_tv": menu_tv, "list": show_list,
         "genres": show_genres, "genre": show_genre, "search_menu": search_menu,
         "search_results": search_results, "continue": continue_watching, "search": search_kind, "show": show_seasons, "season": show_episodes,
         "movie": lambda: sources_screen("movie", p("id")),

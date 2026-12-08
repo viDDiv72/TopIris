@@ -151,7 +151,7 @@ class TdClient(object):
                 "api_id": self._api_id,
                 "api_hash": self._api_hash,
                 "system_language_code": "es",
-                "device_model": "Kodi Top Iris",
+                "device_model": "Kodi Iris",
                 "system_version": platform.system() or "Kodi",
                 "application_version": "1.0.0",
                 "enable_storage_optimizer": True,

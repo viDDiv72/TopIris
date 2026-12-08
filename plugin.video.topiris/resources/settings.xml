@@ -7,7 +7,7 @@
         <setting id="peerflix_on" type="bool" label="Usar Peerflix" default="true"/>
         <setting id="peerflix_url" type="text" label="Configuración de Peerflix" default="https://addon.peerflix.mov/language=es|qualityfilter=threed,vhs,screener,unknown|sort=seed-desc" visible="eq(-1,true)"/>
         <setting id="min_peers" type="slider" label="Peers mínimos para mostrar una fuente" default="1" range="1,1,50" option="int"/>
-        <setting id="sort_mode" type="enum" label="Ordenar fuentes por" values="Peers|Calidad|Tamaño" default="0"/>
+        <setting id="per_quality" type="slider" label="Enlaces por fuente y calidad (los que más peers tienen)" default="2" range="1,1,10" option="int"/>
         <setting type="lsep" label="Calidades que se muestran (nunca por debajo de 720p)"/>
         <setting id="q_4k" type="bool" label="4K / 2160p" default="true"/>
         <setting id="q_1080" type="bool" label="1080p" default="true"/>
@@ -37,6 +37,6 @@
         <setting type="action" label="Borrar historial de búsquedas" action="RunPlugin(plugin://plugin.video.topiris/?action=clear_history)"/>
         <setting type="lsep" label="TMDb Helper"/>
         <setting type="action" label="[COLOR orange]Instalar TMDb Helper[/COLOR]" action="RunPlugin(plugin://plugin.video.topiris/?action=install_helper)" option="close"/>
-        <setting type="action" label="Instalar reproductor Top Iris para TMDb Helper" action="RunPlugin(plugin://plugin.video.topiris/?action=install_player)"/>
+        <setting type="action" label="Instalar reproductor Iris para TMDb Helper" action="RunPlugin(plugin://plugin.video.topiris/?action=install_player)"/>
     </category>
 </settings>

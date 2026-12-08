@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Lado plugin: habla con el servicio de Top Iris por HTTP local."""
+"""Lado plugin: habla con el servicio de Iris por HTTP local."""
 import json
 import os
 import urllib.error

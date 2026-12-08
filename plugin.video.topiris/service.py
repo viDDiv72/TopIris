@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Servicio de Top Iris: sesión de Telegram, servidor local de streaming y puntos de reanudación."""
+"""Servicio de Iris: sesión de Telegram, servidor local de streaming y puntos de reanudación."""
 import threading
 import time
 
@@ -12,30 +12,24 @@ from resources.lib.tg.engine import ENGINE
 from resources.lib.tg.server import LocalServer
 
 SAVE_EVERY = 5
-WARM_LISTS = ("movie_popular", "tv_popular", "trending_movie", "movie_now")
 WARM_EVERY = 6 * 3600
 INSIDE_PROP = "topiris_inside_ts"
 ENTERED_PROP = "topiris_entered_ts"
 
 
 def warm_lists(monitor):
-    """Comprueba en segundo plano qué títulos tienen enlaces (primera página de las listas
-    principales) para que al abrirlas salgan al momento."""
-    from resources.lib import availability, catalog_tmdb as tmdb, navigator
-    if monitor.waitForAbort(45) or not availability.enabled():
+    """Descarga de GitHub las listas ya comprobadas (Películas, Estrenos, Series) para
+    que al abrirlas salgan al momento."""
+    from resources.lib import catalog
+    if monitor.waitForAbort(20):
         return
-    for name in WARM_LISTS:
-        if monitor.abortRequested():
-            return
-        try:
-            rows, _, _ = navigator.linked_rows(lambda n, name=name: tmdb.listing(name, n), 1, progress=False)
-            kodiutil.log("Precarga: %s listo (%d títulos con enlaces)" % (name, len(rows)))
-        except Exception as exc:
-            kodiutil.log("Precarga de %s falló: %s" % (name, exc))
-
+    try:
+        catalog.refresh_all()
+    except Exception as exc:
+        kodiutil.log("Catálogo: fallo al descargar (%s)" % exc)
 
 class ResumeTracker(object):
-    """Sigue el vídeo que lanzó Top Iris: salta al punto guardado y anota la posición."""
+    """Sigue el vídeo que lanzó Iris: salta al punto guardado y anota la posición."""
 
     def __init__(self, player):
         self.player = player
@@ -121,7 +115,7 @@ def main():
             current = player.getPlayingFile() if playing else ""
         except RuntimeError:
             playing, current = False, ""
-        # ¿Está el usuario dentro de Top Iris? (lo usa el plugin para volver al menú
+        # ¿Está el usuario dentro de Iris? (lo usa el plugin para volver al menú
         # principal cuando se entra de nuevo desde fuera)
         inside = playing or xbmc.getCondVisibility(
             "[Window.IsActive(videos) + String.StartsWith(Container.FolderPath,plugin://%s/)]"

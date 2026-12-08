@@ -51,7 +51,7 @@ def choose(entries, props, context=None):
     win = SourcesWindow(XML, kodiutil.addon().getAddonInfo("path"), "Default", "1080i",
                         entries=entries, props=props, context=context)
     home = xbmcgui.Window(10000)
-    home.setProperty("topiris_dialog", "1")  # el servicio sabe que seguimos dentro de Top Iris
+    home.setProperty("topiris_dialog", "1")  # el servicio sabe que seguimos dentro de Iris
     try:
         win.doModal()
     finally:

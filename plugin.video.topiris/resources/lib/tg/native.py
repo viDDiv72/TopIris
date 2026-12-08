@@ -84,7 +84,7 @@ def installed():
 
 
 def _download(url, progress=None):
-    req = urllib.request.Request(url, headers={"User-Agent": "Kodi TopIris/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Kodi Iris/1.0"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         total = int(resp.headers.get("Content-Length") or 0)
         buf = io.BytesIO()

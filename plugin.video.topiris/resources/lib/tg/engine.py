@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Motor de Telegram que vive dentro del servicio de Top Iris (único dueño de la sesión TDLib)."""
+"""Motor de Telegram que vive dentro del servicio de Iris (único dueño de la sesión TDLib)."""
 import os
 import shutil
 import threading

@@ -1,4 +1,10 @@
-# Cambios de Top Iris
+# Cambios de Iris
+
+## 1.2.1~beta3
+- El add-on se llama ahora **Iris** (antes Top Iris), con icono principal e iconos de sección nuevos.
+- Menú principal con solo cinco opciones: Películas, Estrenos, Series, Buscar película o serie y Seguir viendo. Los Ajustes están en la pulsación larga de cualquier opción.
+- Caché en GitHub: cada día GitHub comprueba qué películas, estrenos y series tienen enlaces y lo guarda (rama `catalogo`). Iris solo descarga esa lista, así que las listas salen al momento. Es incremental: lo que tiene enlaces se recuerda siempre y cada día solo se miran los títulos nuevos.
+- Enlaces: de cada fuente (Telegram, Torrentio, Peerflix) y cada calidad (4K, 1080p, 720p) quedan solo los 2 con más peers. Se ordenan por calidad. El número se puede cambiar en Ajustes → Fuentes.
 
 ## 1.2.1~beta2
 - Cada enlace va por separado con el nombre de su fuente delante: [Telegram], [Torrentio] o [Peerflix]. Ya no se juntan.

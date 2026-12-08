@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.topiris" name="[B][COLOR gold]Top[/COLOR] Iris[/B]" version="1.2.1~beta2" provider-name="Top Iris">
+<addon id="plugin.video.topiris" name="Iris" version="1.2.1~beta3" provider-name="Iris">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
     </requires>
@@ -10,8 +10,8 @@
     <extension point="xbmc.addon.metadata">
         <summary lang="es_ES">Películas y series con Torrentio, Peerflix y Telegram</summary>
         <summary lang="en_GB">Movies and TV shows with Torrentio, Peerflix and Telegram</summary>
-        <description lang="es_ES">Top Iris busca películas y series en TMDB y encuentra fuentes en Torrentio, Peerflix y en tus canales de Telegram. Solo muestra las fuentes torrent que tienen peers. Los torrents se reproducen con Elementum. Mantén pulsado un póster para añadirlo a los Favoritos de Kodi.</description>
-        <description lang="en_GB">Top Iris searches TMDB and finds sources on Torrentio, Peerflix and your Telegram channels. Only torrents with peers are listed. Torrents are played with Elementum.</description>
+        <description lang="es_ES">Iris busca películas y series en TMDB y encuentra fuentes en Torrentio, Peerflix y en tus canales de Telegram. Solo muestra las fuentes torrent que tienen peers. Los torrents se reproducen con Elementum. Mantén pulsado un póster para añadirlo a los Favoritos de Kodi.</description>
+        <description lang="en_GB">Iris searches TMDB and finds sources on Torrentio, Peerflix and your Telegram channels. Only torrents with peers are listed. Torrents are played with Elementum.</description>
         <platform>all</platform>
         <license>Propietaria</license>
         <assets>
