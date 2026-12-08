@@ -106,6 +106,10 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **1.2.2 publicada** (Codex, 08/12/2026, pedida por el usuario): promoción sin
+  cambios funcionales de `1.2.2~beta1` a estable para que actualicen los Kodi del
+  canal Estable. Archivos: `plugin.video.topiris/addon.xml`, `CHANGELOG.md` y
+  `AGENT_SYNC.md`. Validado con `build_repo.py --check`.
 - **1.2.2~beta1** (Claude, 08/12/2026, aprobado por el usuario): se canceló la carga 48065223751 y su registro mostró que Peerflix (429) frenaba todo (131 esperas de hasta 120 s; 200 títulos en 43 min). `torrent_finder.PATIENT` pasa a ser un conjunto de proveedores: en la caché solo se espera con paciencia a Torrentio; Peerflix descansa 10 min (`_BROKEN`) y su «no» dudoso se repasa al día siguiente. `build_catalog.py`: las tres listas se comprueban por turnos, publica cada 20 min por tiempo (no solo cada 200) y `reset_limits()` en el bucle. Kodi: `catalog.check_updates()` mira `info.json` al abrir el menú principal (máx. 1 vez/min) y baja las listas si cambió `updated`; el servicio lo hace cada 30 min. El usuario aprobó incluir las mejoras locales de Codex en esta beta. Archivos: torrent_finder.py, build_catalog.py, catalog.py, navigator.py, service.py, addon.xml, CHANGELOG.md.
 - **Regla nueva** (Claude, 08/12/2026, pedida por el usuario): avisar antes de aplicar cualquier cambio y esperar su visto bueno; todo cambio aplicado se anota aquí (regla 0).
 - **Mejoras locales sin publicar** (Codex, 08/12/2026): escrituras JSON atómicas
