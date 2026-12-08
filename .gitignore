@@ -12,5 +12,3 @@ __pycache__/
 Thumbs.db
 desktop.ini
 
-# Claves por defecto (la CI las genera desde los secretos)
-plugin.video.topiris/resources/lib/keys.py
