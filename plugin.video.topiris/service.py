@@ -12,7 +12,7 @@ from resources.lib.tg.engine import ENGINE
 from resources.lib.tg.server import LocalServer
 
 SAVE_EVERY = 5
-WARM_EVERY = 6 * 3600
+WARM_EVERY = 2 * 3600
 INSIDE_PROP = "topiris_inside_ts"
 ENTERED_PROP = "topiris_entered_ts"
 

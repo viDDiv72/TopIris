@@ -22,7 +22,7 @@ on:
         default: "40"
       series_pages:
         description: Páginas de series
-        default: "100"
+        default: "250"
       minutes:
         description: Minutos máximos comprobando enlaces
         default: "300"
@@ -50,21 +50,13 @@ jobs:
             git archive FETCH_HEAD | tar -x -C cat
           fi
           ls -la cat
-      - name: Comprobar títulos nuevos
-        run: |
-          python tools/build_catalog.py --dir cat \
-            --movie-pages "${{ inputs.movie_pages || '250' }}" \
-            --estreno-pages "${{ inputs.estreno_pages || '40' }}" \
-            --series-pages "${{ inputs.series_pages || '100' }}" \
-            --minutes "${{ inputs.minutes || '300' }}"
-      - name: Publicar en la rama catalogo
+      - name: Comprobar títulos nuevos y publicar (también a medias, cada 20 min)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd cat
-          git init -q -b catalogo
-          git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Catálogo $(date -u +%F)"
-          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" catalogo
-          cat info.json
+          python tools/build_catalog.py --dir cat --push \
+            --movie-pages "${{ inputs.movie_pages || '250' }}" \
+            --estreno-pages "${{ inputs.estreno_pages || '40' }}" \
+            --series-pages "${{ inputs.series_pages || '250' }}" \
+            --minutes "${{ inputs.minutes || '300' }}"
+          cat cat/info.json

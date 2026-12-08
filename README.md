@@ -13,6 +13,7 @@ reproducción de torrents con **Elementum**. Pensado para Kodi 20+ en Android TV
 | `.github/workflows/ci.yml` | Comprueba, publica el repositorio en GitHub Pages y crea la release |
 | `tools/build_catalog.py` + `.github/workflows/catalog.yml` | Caché diaria: comprueba qué títulos tienen enlaces y lo guarda en la rama `catalogo` (Películas, Estrenos, Series). Se puede lanzar a mano en *Actions → Catálogo diario → Run workflow* |
 | `CHANGELOG.md` | Historial de versiones |
+| `AGENT_SYNC.md` | Coordinación entre agentes: leer antes de tocar nada y anotar los cambios |
 
 ## Instalar en Kodi (una sola vez)
 1. **Ajustes → Sistema → Add-ons →** activa *Orígenes desconocidos*.

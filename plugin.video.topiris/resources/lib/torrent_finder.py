@@ -162,11 +162,13 @@ def _query(provider, base, kind, imdb_id, season, episode, bucket, errors):
             return
         except Exception as exc:
             kodiutil.log("%s intento %d falló: %s" % (provider, attempt, exc))
-            if attempt == 3:
-                busy = isinstance(exc, urllib.error.HTTPError) and exc.code == 429
+            busy = isinstance(exc, urllib.error.HTTPError) and exc.code == 429
+            # Saturado («demasiadas peticiones»): un solo reintento corto, para no dejar la ficha esperando.
+            if attempt == 3 or (busy and attempt == 2):
                 errors.append("%s %s" % (provider, "está saturado, prueba en un rato" if busy else "no responde"))
-            elif isinstance(exc, urllib.error.HTTPError) and exc.code == 429:
-                time.sleep(3 * attempt)  # «demasiadas peticiones»: se espera antes de reintentar
+                return
+            if busy:
+                time.sleep(1.5)
 
 
 def find(kind, imdb_id, season=None, episode=None):

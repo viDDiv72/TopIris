@@ -15,7 +15,7 @@ from . import kodiutil
 
 BASE = "https://raw.githubusercontent.com/viDDiv72/TopIris/catalogo/"
 NAMES = ("movies", "estrenos", "series")
-TTL = 6 * 3600   # cada cuánto se mira si GitHub tiene una lista nueva
+TTL = 2 * 3600   # cada cuánto se mira si GitHub tiene una lista nueva
 
 
 def _path(name):

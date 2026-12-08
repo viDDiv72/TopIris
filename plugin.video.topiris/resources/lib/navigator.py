@@ -244,11 +244,8 @@ def show_catalog():
         add_prev(url(action="cat", name=name, page=page - 1))
     if page < pages:
         add_next(url(action="cat", name=name, page=page + 1))
-    else:
-        # Se acabó la lista de GitHub: «Siguiente» sigue con más títulos comprobados en el momento
-        # (sin repetir los que ya salieron).
-        fallback = CATALOG_FALLBACK.get(name, "movie_popular")
-        add_next(url(action="list", name=fallback, page=1, skip=name, last=page))
+    # En la última página no hay «Siguiente»: todo sale de GitHub ya comprobado, Kodi no
+    # se pone a comprobar títulos en el momento (eso era lo que lo dejaba «pensando»).
     finish(content)
 
 

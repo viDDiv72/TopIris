@@ -1,0 +1,123 @@
+# AGENT_SYNC.md — Coordinación de agentes en Iris (repo TopIris)
+
+**Propósito:** que varios agentes (Claude, ChatGPT/Codex y otros) trabajen en este proyecto sin pisarse. **Léelo antes de cada cambio y anota el tuyo.**
+
+El usuario habla en castellano y quiere respuestas en castellano, con lenguaje sencillo.
+
+---
+
+## 1. Reglas de coordinación
+
+1. Antes de editar algo, anota en «Trabajo en curso» (sección 4) qué archivos vas a tocar y con qué agente. Al terminar, pásalo al historial (sección 6) con la versión resultante.
+2. Nunca reviertas cambios que no son tuyos. Si algo no encaja, pregunta aquí o al usuario antes.
+3. Antes de empezar: `git pull`, `git status` y leer este archivo. Si `git status` muestra cambios que no son tuyos, es que otro agente está trabajando: no los subas ni los borres.
+4. Quien sube una versión cambia `version` en `plugin.video.topiris/addon.xml`, añade su entrada en `CHANGELOG.md` (`## X.Y.Z~betaN`) y aquí.
+5. **Publicar como estable** (`X.Y.Z` sin beta) solo cuando el usuario lo diga. Las betas sí se pueden subir.
+6. No toques la rama `catalogo` a mano: la escribe GitHub Actions (sección 5).
+7. No cambies los ids internos (`plugin.video.topiris`, `repository.topiris`, `repository.topiris.beta`) ni las direcciones de GitHub Pages: si cambian, los Kodi instalados dejan de actualizarse.
+8. Si cambias una imagen que Kodi ya tenía (iconos), ponle **otro nombre de archivo**: Kodi guarda las imágenes por ruta y seguiría mostrando la vieja.
+
+---
+
+## 2. Qué es Iris
+
+Add-on de vídeo para Kodi (antes «Top Iris»; el usuario lo renombró a **Iris** en todas partes menos en GitHub). Hecho desde cero con código propio.
+
+- Catálogo y fichas: TMDB en español.
+- Enlaces: **Torrentio**, **Peerflix** (torrents, se reproducen con Elementum) y **Telegram** (sesión TDLib del usuario).
+- Solo enlaces con peers y calidades 4K, 1080p y 720p.
+- De cada fuente y calidad quedan **2 enlaces como máximo** (los de más peers). Cada enlace va por separado, con su fuente delante.
+- Menú principal: **Películas, Estrenos, Series, Buscar película o serie, Seguir viendo**. Los Ajustes están en la pulsación larga.
+- Listas de **200 pósters por página**, con flechas «« Anterior» y «Siguiente »» al final.
+- Seguir viendo y reanudación propias; capítulos vistos marcados; pulsación larga = Favoritos de Kodi.
+- Al volver a entrar en el add-on se empieza siempre por el menú principal.
+
+Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kodi 20.1 (canal Beta).
+
+---
+
+## 3. Estructura
+
+| Ruta | Qué es |
+|------|--------|
+| `plugin.video.topiris/` | El add-on |
+| `…/resources/lib/navigator.py` | Menús, listas, ficha de enlaces, rutas (`dispatch`) |
+| `…/resources/lib/catalog.py` | Descarga las listas ya comprobadas de GitHub (rama `catalogo`) |
+| `…/resources/lib/availability.py` | Comprobación en el momento (solo si no hay lista de GitHub y en búsquedas) |
+| `…/resources/lib/torrent_finder.py` | Torrentio/Peerflix: búsqueda, límite 2 por calidad, control de 429 |
+| `…/resources/lib/tg/` | Telegram (TDLib, servidor local 127.0.0.1:38755) |
+| `…/resources/lib/keys.py` | Claves TMDB/Telegram **del usuario, públicas a propósito** (decisión suya) |
+| `…/service.py` | Servicio: Telegram, reanudación, descarga de listas de GitHub cada 2 h |
+| `…/resources/skins/Default/1080i/topiris-sources.xml` | Ventana de enlaces (izquierda) con póster y sinopsis (derecha) |
+| `…/resources/media/` | Iconos (`iris_icon.png` es el principal; `siguiente.png`, `anterior.png`) |
+| `repository.topiris/`, `repository.topiris.beta/` | Repositorios Kodi Estable y Beta |
+| `tools/build_repo.py` | Genera los canales del repositorio Kodi (lo usa el CI) |
+| `tools/build_catalog.py` | Caché diaria de títulos con enlaces (lo usa `catalog.yml`) |
+| `.github/workflows/ci.yml` | Comprueba, publica Pages (Estable y Beta) y crea la release |
+| `.github/workflows/catalog.yml` | Caché diaria en la rama `catalogo` |
+
+---
+
+## 4. Trabajo en curso
+
+*(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
+
+- Ninguno ahora mismo.
+
+---
+
+## 5. Cosas que hay que saber
+
+**Versiones (regla del usuario)**
+- Beta: `X.Y.Z~betaN` (tag `vX.Y.Z-betaN`, pre-release). Publicada: `X.Y.Z` (tag `vX.Y.Z`, latest).
+- Las betas usan el número de la siguiente publicada: `1.2.1~beta1`, `~beta2`…, y luego se publica como `1.2.1`.
+- Cuando el último número pasa de 9 sube el del medio: 1.2.9 → 1.3.0; 1.9.9 → 2.0.0.
+
+**Canales**
+- Estable: `https://viddiv72.github.io/TopIris/`, para el Android TV y el resto de Kodi. Solo versiones publicadas.
+- Beta: `https://viddiv72.github.io/TopIris/beta/`, solo para este PC. Recibe todo lo de `main`.
+
+**Caché de GitHub** (`catalog.yml` + `tools/build_catalog.py`)
+- Corre cada día (04:17 UTC) y también a mano: *Actions → Catálogo diario → Run workflow*.
+- Recorre TMDB (películas, estrenos del último año y series), comprueba Torrentio/Peerflix y guarda `movies.json`, `estrenos.json`, `series.json`, `info.json` y `state.json` en la rama `catalogo`.
+- Kodi lee esas listas de `raw.githubusercontent.com/viDDiv72/TopIris/catalogo/`.
+- Es incremental: lo que tiene enlaces se recuerda siempre; lo que no, se vuelve a mirar a los 7 días (al día siguiente si es un estreno).
+- Mínimo **800 títulos por lista** (4 páginas). Publica a medias cada 20 minutos.
+- La rama se reescribe con un solo commit (no crece).
+- Telegram **no** entra en la caché: necesita la sesión del usuario.
+
+**Límites de los servidores**
+- Torrentio y Peerflix devuelven **429** si se les pregunta deprisa.
+- En la caché de GitHub se va despacio y con paciencia (`torrent_finder.PATIENT`).
+- En Kodi, un proveedor saturado descansa 10 minutos.
+- Telegram no se usa en comprobaciones masivas (FLOOD_WAIT).
+
+**Pruebas en este PC**
+- No hay Python instalado en Windows: la sintaxis la comprueba el CI (`python tools/build_repo.py --check`).
+- Kodi JSON-RPC en TCP 127.0.0.1:9090; EventServer UDP 9777 para órdenes («builtins»).
+- Si se copian archivos al Kodi a mano, hay que lanzar `UpdateLocalAddons` para que Kodi relea nombre, versión e icono.
+
+**GitHub**
+- Si `git push` o `gh` dan 403, quita la variable `GH_TOKEN` (`Remove-Item Env:GH_TOKEN`) y se usará la cuenta del keyring (`viDDiv72`).
+- No pongas tokens en archivos, URLs, registros ni mensajes.
+
+---
+
+## 6. Historial (lo último arriba)
+
+- **1.2.1~beta7** (Claude): caché de GitHub con mínimo 800 por lista y publicación a medias cada 20 min; Kodi ya no comprueba en el momento al pasar de página; ficha más rápida con Peerflix saturado; creado este archivo.
+- **1.2.1~beta6** (Claude): flecha «Anterior» junto a «Siguiente»; Peerflix saturado descansa 10 min.
+- **1.2.1~beta5** (Claude): flecha «Siguiente» propia al final de la página.
+- **1.2.1~beta4** (Claude): icono principal renombrado a `iris_icon.png` (Kodi mostraba el viejo).
+- **1.2.1~beta3** (Claude): nombre Iris, iconos nuevos, menú de 5 opciones, 2 enlaces por fuente y calidad, caché diaria en GitHub.
+- **1.2.1~beta2** (Claude): enlaces separados por fuente, 200 pósters por página, entrada siempre por el menú principal, capítulos vistos.
+- **1.2.1~beta1** (Claude): ficha con sinopsis a la derecha; solo títulos con enlaces.
+- **1.2.0** publicada (Claude): repositorio Kodi propio. Es la que tienen el Android TV y el resto de Kodi.
+
+---
+
+## 7. Plantilla para anotar cambios
+
+```
+- **X.Y.Z~betaN** (agente): qué cambió y por qué. Archivos: ruta1, ruta2. Pendiente: …
+```

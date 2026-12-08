@@ -20,6 +20,8 @@ import argparse
 import datetime
 import json
 import os
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -38,6 +40,8 @@ FIELDS = ("id", "title", "name", "original_title", "original_name", "release_dat
 RECHECK_NO = 7 * 86400
 RECHECK_NO_NEW = 20 * 3600
 NEW_DAYS = 120
+MIN_PER_LIST = 800   # 4 páginas de 200 pósters en cada lista de Iris
+PUSH_EVERY = 20 * 60
 
 
 def _stub_kodi():
@@ -171,10 +175,11 @@ def main():
     ap.add_argument("--dir", required=True, help="carpeta del catálogo (se lee state.json y se escriben las listas)")
     ap.add_argument("--movie-pages", type=int, default=250)
     ap.add_argument("--estreno-pages", type=int, default=40)
-    ap.add_argument("--series-pages", type=int, default=100)
+    ap.add_argument("--series-pages", type=int, default=250)
     ap.add_argument("--minutes", type=float, default=300, help="tiempo máximo comprobando enlaces")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--gap", type=float, default=0.5, help="segundos entre consultas a Torrentio")
+    ap.add_argument("--push", action="store_true", help="publicar en la rama catalogo (también a medias)")
     args = ap.parse_args()
 
     os.makedirs(args.dir, exist_ok=True)
@@ -219,6 +224,7 @@ def main():
     torrent_finder.PATIENT = True
     torrent_finder._MIN_GAP.update({"Torrentio": args.gap, "Peerflix": 1.5})
     done = found = unsure = skipped = 0
+    last_push = time.time()
     lock = threading.Lock()
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = {pool.submit(check, kind, row, state.get(key), deadline): (key, kind, row) for key, kind, row in pending}
@@ -253,23 +259,63 @@ def main():
                     print("  %d/%d comprobados (%d nuevos con enlaces, %d sin respuesta) · %d min" % (
                         done, len(pending), found, unsure, (time.time() - started) // 60), flush=True)
                     save(state_path, state)
+                    if args.push and time.time() - last_push > PUSH_EVERY:
+                        # Se publica a medias: las listas de Kodi crecen sin esperar al final.
+                        write_lists(state, args.dir, today, {"partial": True})
+                        publish(args.dir)
+                        last_push = time.time()
 
     save(state_path, state)
+    info = write_lists(state, args.dir, today, {"checked_now": done, "new_with_links": found,
+                                                "no_answer": unsure, "left_for_tomorrow": skipped})
+    print("Listo: %s" % json.dumps(info, ensure_ascii=False), flush=True)
+    for name in ("movies", "estrenos", "series"):
+        if info[name] < MIN_PER_LIST:
+            print("AVISO: %s tiene %d títulos (mínimo %d). Sube sus páginas de TMDB." % (name, info[name], MIN_PER_LIST), flush=True)
+    if args.push:
+        publish(args.dir)
+
+
+def write_lists(state, folder, today, extra=None):
     rows_ok = [v["row"] for v in state.values() if v.get("ok") and v.get("row")]
     movies = sorted((r for r in rows_ok if r["media_type"] == "movie"), key=lambda r: -float(r.get("popularity") or 0))
     series = sorted((r for r in rows_ok if r["media_type"] == "tv"), key=lambda r: -float(r.get("popularity") or 0))
     cutoff = (today - datetime.timedelta(days=365)).isoformat()
-    estrenos = sorted((r for r in movies if cutoff <= release_of(r) <= today.isoformat()),
+    released = sorted((r for r in movies if release_of(r) and release_of(r) <= today.isoformat()),
                       key=release_of, reverse=True)
+    estrenos = [r for r in released if release_of(r) >= cutoff]
+    if len(estrenos) < MIN_PER_LIST:
+        # Pocos estrenos del último año: se completa con las siguientes más recientes.
+        estrenos = released[:MIN_PER_LIST]
     for name, rows in (("movies", movies), ("estrenos", estrenos), ("series", series)):
-        save(os.path.join(args.dir, name + ".json"), rows)
+        save(os.path.join(folder, name + ".json"), rows)
     info = {"updated": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "movies": len(movies), "estrenos": len(estrenos), "series": len(series),
-            "checked_now": done, "new_with_links": found, "no_answer": unsure,
-            "left_for_tomorrow": skipped}
-    save(os.path.join(args.dir, "info.json"), info)
-    print("Listo: %s" % json.dumps(info, ensure_ascii=False), flush=True)
+            "movies": len(movies), "estrenos": len(estrenos), "series": len(series)}
+    info.update(extra or {})
+    save(os.path.join(folder, "info.json"), info)
+    return info
 
+
+def publish(folder):
+    """Sube la carpeta a la rama «catalogo» (un solo commit; la rama no crece)."""
+    token, repo = os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not token or not repo:
+        print("  (sin GH_TOKEN/GITHUB_REPOSITORY: no se publica)", flush=True)
+        return
+    env = dict(os.environ, GIT_AUTHOR_NAME="github-actions[bot]", GIT_COMMITTER_NAME="github-actions[bot]",
+               GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com",
+               GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com")
+    remote = "https://x-access-token:%s@github.com/%s.git" % (token, repo)
+    steps = (["git", "init", "-q", "-b", "catalogo"], ["git", "add", "-A"],
+             ["git", "commit", "-q", "--allow-empty", "-m", "Catálogo %s" % datetime.date.today().isoformat()],
+             ["git", "push", "-q", "-f", remote, "catalogo"])
+    for cmd in steps:
+        res = subprocess.run(cmd, cwd=folder, env=env, capture_output=True, text=True)
+        if res.returncode != 0:
+            print("  publicar falló en %s: %s" % (cmd[1], (res.stderr or "").replace(token, "***")[:300]), flush=True)
+            return
+    shutil.rmtree(os.path.join(folder, ".git"), ignore_errors=True)
+    print("  publicado en la rama catalogo", flush=True)
 
 if __name__ == "__main__":
     main()

@@ -1,5 +1,12 @@
 # Cambios de Iris
 
+## 1.2.1~beta7
+- Caché de GitHub con al menos 800 títulos (4 páginas) en Películas, Estrenos y Series, y publicación a medias cada 20 minutos mientras se carga.
+- Al pasar de página ya no se comprueba nada en el momento: todo sale de GitHub, así Kodi no se queda «pensando». En la última página no hay «Siguiente».
+- La ficha de una película espera menos cuando Peerflix está saturado (un solo reintento corto).
+- Kodi mira cada 2 horas si GitHub tiene listas nuevas.
+- Nuevo AGENT_SYNC.md para coordinar a varios agentes.
+
 ## 1.2.1~beta6
 - Flecha «Anterior» (icono propio) junto a «Siguiente», al final de cada página: vuelve a la página anterior, una a una, hasta la primera. En la página 1 solo sale «Siguiente».
 - Si Peerflix está saturado, se le deja descansar 10 minutos en vez de volver a preguntarle en cada bloque: las listas en vivo cargan bastante más rápido.
