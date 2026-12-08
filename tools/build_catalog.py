@@ -173,7 +173,8 @@ def main():
     ap.add_argument("--estreno-pages", type=int, default=40)
     ap.add_argument("--series-pages", type=int, default=100)
     ap.add_argument("--minutes", type=float, default=300, help="tiempo máximo comprobando enlaces")
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--gap", type=float, default=0.5, help="segundos entre consultas a Torrentio")
     args = ap.parse_args()
 
     os.makedirs(args.dir, exist_ok=True)
@@ -214,6 +215,9 @@ def main():
         print("%s: %d títulos en TMDB, %d por comprobar" % (name, len(rows), todo), flush=True)
 
     torrent_finder.reset_limits()
+    # Ritmo suave y paciencia: Torrentio y Peerflix bloquean (429) si se les pregunta deprisa.
+    torrent_finder.PATIENT = True
+    torrent_finder._MIN_GAP.update({"Torrentio": args.gap, "Peerflix": 1.5})
     done = found = unsure = skipped = 0
     lock = threading.Lock()
     with ThreadPoolExecutor(max_workers=args.workers) as pool:

@@ -227,6 +227,7 @@ _LAST = {}
 _COOLDOWN = {}            # proveedor -> hora hasta la que no se le pregunta (tras un 429)
 _BROKEN = set()           # proveedores que siguen saturados: no se les pregunta más en esta ronda
 _COOL_LOCK = threading.Lock()
+PATIENT = False           # catálogo de GitHub: no rendirse nunca, esperar lo que haga falta tras un 429
 
 
 class RateLimited(Exception):
@@ -247,7 +248,7 @@ def _quick_streams(provider, base, kind, imdb_id, season, episode):
         path = "/stream/series/%s:%d:%d.json" % (imdb_id, int(season), int(episode))
     else:
         path = "/stream/movie/%s.json" % imdb_id
-    for attempt in range(1, 4):
+    for attempt in range(1, 9 if PATIENT else 4):
         if provider in _BROKEN:
             raise RateLimited(provider)
         _wait_cooldown(provider)
@@ -265,8 +266,13 @@ def _quick_streams(provider, base, kind, imdb_id, season, episode):
                 if exc.code != 429:
                     raise
         # 429: todos los hilos esperan un poco más cada vez antes de volver a preguntar
+        wait = min(120.0, 5.0 * 2 ** (attempt - 1)) if PATIENT else 3.0 * attempt
         with _COOL_LOCK:
-            _COOLDOWN[provider] = max(_COOLDOWN.get(provider, 0), time.time() + 3.0 * attempt)
+            _COOLDOWN[provider] = max(_COOLDOWN.get(provider, 0), time.time() + wait)
+        if PATIENT:
+            kodiutil.log("%s saturado: espera de %ds" % (provider, wait))
+    if PATIENT:
+        raise RateLimited(provider)
     with _COOL_LOCK:
         _BROKEN.add(provider)
     kodiutil.log("%s sigue saturado: no se le pregunta más en esta comprobación" % provider)
