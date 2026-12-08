@@ -1,0 +1,680 @@
+# -*- coding: utf-8 -*-
+"""Pantallas y rutas de Top Iris."""
+import threading
+import urllib.parse
+
+import xbmc
+import xbmcgui
+import xbmcplugin
+
+from . import catalog_tmdb as tmdb
+from . import elementum_link, kodi_favs, kodiutil, resume, torrent_finder
+from .catalog_tmdb import TmdbError
+
+BASE = "plugin://%s/" % kodiutil.ADDON_ID
+HISTORY_FILE = "search_history.json"
+
+
+class Ctx(object):
+    handle = -1
+    params = {}
+
+
+def url(**kw):
+    return BASE + "?" + urllib.parse.urlencode({k: v for k, v in kw.items() if v is not None})
+
+
+def p(name, default=None):
+    return Ctx.params.get(name, default)
+
+
+def p_int(name, default=0):
+    try:
+        return int(Ctx.params.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+# =============================================================== construcción de listas
+def add_dir(label, target, icon=None, folder=True, plot="", context=None):
+    li = xbmcgui.ListItem(label)
+    art = {"fanart": kodiutil.fanart()}
+    if icon:
+        art.update({"icon": icon, "thumb": icon, "poster": icon})
+    li.setArt(art)
+    if plot:
+        _info(li, {"plot": plot, "title": label})
+    if context:
+        li.addContextMenuItems(context)
+    xbmcplugin.addDirectoryItem(Ctx.handle, target, li, folder)
+
+
+ESTUARY_VIEWS = {1: 51, 2: 54, 3: 500, 4: 50}  # Pósters | Póster+sinopsis | Muro | Lista
+
+
+def finish(content="", cache=True, posters=True):
+    if content:
+        xbmcplugin.setContent(Ctx.handle, content)
+    xbmcplugin.endOfDirectory(Ctx.handle, succeeded=True, cacheToDisc=cache)
+    if posters and content in ("movies", "tvshows", "seasons"):
+        view = ESTUARY_VIEWS.get(kodiutil.setting_int("view_mode", 2))
+        if view and xbmc.getSkinDir() == "skin.estuary":
+            xbmc.executebuiltin("Container.SetViewMode(%d)" % view)
+
+
+def fail_dir(msg):
+    kodiutil.notify(msg, error=True, ms=5000)
+    xbmcplugin.endOfDirectory(Ctx.handle, succeeded=False)
+
+
+def _info(li, data):
+    """Rellena la ficha de vídeo con InfoTagVideo (Kodi 20+) y cae a setInfo en versiones antiguas."""
+    try:
+        tag = li.getVideoInfoTag()
+    except AttributeError:
+        li.setInfo("video", {k: v for k, v in data.items() if k not in ("uniqueids", "cast")})
+        return
+    if data.get("title"):
+        tag.setTitle(data["title"])
+    if data.get("originaltitle"):
+        tag.setOriginalTitle(data["originaltitle"])
+    if data.get("plot"):
+        tag.setPlot(data["plot"])
+        tag.setPlotOutline(data["plot"][:240])
+    if data.get("year"):
+        tag.setYear(int(data["year"]))
+    if data.get("premiered"):
+        tag.setPremiered(data["premiered"])
+    if data.get("rating"):
+        tag.setRating(float(data["rating"]), int(data.get("votes") or 0), "tmdb", True)
+    if data.get("genres"):
+        tag.setGenres(data["genres"])
+    if data.get("mediatype"):
+        tag.setMediaType(data["mediatype"])
+    if data.get("tvshowtitle"):
+        tag.setTvShowTitle(data["tvshowtitle"])
+    if data.get("season") is not None:
+        tag.setSeason(int(data["season"]))
+    if data.get("episode") is not None:
+        tag.setEpisode(int(data["episode"]))
+    if data.get("duration"):
+        tag.setDuration(int(data["duration"]))
+    if data.get("studio"):
+        tag.setStudios(data["studio"])
+    if data.get("uniqueids"):
+        tag.setUniqueIDs(data["uniqueids"], "tmdb")
+    progress = data.get("progress")
+    if progress:
+        if progress.get("watched"):
+            tag.setPlaycount(1)
+        elif resume.resumable(progress):
+            tag.setResumePoint(progress["pos"], progress["total"])
+    if data.get("cast"):
+        try:
+            tag.setCast([xbmc.Actor(c["name"], c.get("character", ""), i, c.get("thumb", "")) for i, c in enumerate(data["cast"])])
+        except Exception:
+            pass
+
+
+def _meta(row):
+    kind = row.get("media_type")
+    genre_names = [g.get("name") for g in row.get("genres") or [] if g.get("name")]
+    cast = [{"name": c.get("name"), "character": c.get("character", ""), "thumb": tmdb.still_url(c.get("profile_path"))}
+            for c in ((row.get("credits") or {}).get("cast") or [])[:12]]
+    ids = {"tmdb": str(row.get("id"))}
+    if tmdb.imdb_of(row):
+        ids["imdb"] = tmdb.imdb_of(row)
+    runtime = row.get("runtime") or (row.get("episode_run_time") or [0])[0] if (row.get("runtime") or row.get("episode_run_time")) else 0
+    return {
+        "title": tmdb.title_of(row),
+        "originaltitle": row.get("original_title") or row.get("original_name") or "",
+        "plot": row.get("overview") or "Sin sinopsis disponible en español.",
+        "year": tmdb.year_of(row),
+        "premiered": row.get("release_date") or row.get("first_air_date") or "",
+        "rating": row.get("vote_average") or 0,
+        "votes": row.get("vote_count") or 0,
+        "genres": genre_names,
+        "mediatype": "movie" if kind == "movie" else "tvshow",
+        "uniqueids": ids,
+        "cast": cast,
+        "duration": int(runtime or 0) * 60,
+    }
+
+
+def _art(row):
+    poster = tmdb.poster_url(row.get("poster_path"))
+    back = tmdb.backdrop_url(row.get("backdrop_path")) or kodiutil.fanart()
+    art = {"fanart": back}
+    if poster:
+        art.update({"poster": poster, "thumb": poster, "icon": poster})
+    return art
+
+
+def _fav_context(title, target, thumb, fav_paths):
+    if kodi_favs.is_favourite(target, fav_paths):
+        label = "Ya en Favoritos de Kodi (gestionar)"
+    else:
+        label = "[COLOR gold]Añadir a Favoritos de Kodi[/COLOR]"
+    return (label, "RunPlugin(%s)" % url(action="fav", title=title, target=target, thumb=thumb))
+
+
+def add_title(row, fav_paths):
+    kind = row.get("media_type")
+    title = tmdb.title_of(row)
+    year = tmdb.year_of(row)
+    label = "%s (%d)" % (title, year) if year else title
+    target = url(action="movie" if kind == "movie" else "show", id=row.get("id"))
+    li = xbmcgui.ListItem(label)
+    art = _art(row)
+    li.setArt(art)
+    meta = _meta(row)
+    if kind == "movie":
+        meta["progress"] = resume.get(resume.key_for("movie", row.get("id")))
+    _info(li, meta)
+    li.addContextMenuItems([
+        _fav_context(label, target, art.get("poster", ""), fav_paths),
+        ("Sinopsis completa", "RunPlugin(%s)" % url(action="info", kind=kind, id=row.get("id"))),
+    ])
+    xbmcplugin.addDirectoryItem(Ctx.handle, target, li, True)
+
+
+def add_titles(rows, page, total, next_target):
+    favs = kodi_favs.known_paths()
+    for row in rows:
+        add_title(row, favs)
+    if page < total:
+        add_dir("[B]Página siguiente[/B] (%d/%d)" % (page + 1, total), next_target, kodiutil.media("next"))
+
+
+# =============================================================== menús
+def main_menu():
+    add_dir("[B]Películas[/B]", url(action="menu_movies"), kodiutil.media("movies"), plot="Populares, en cartelera, mejor valoradas y por género.")
+    add_dir("[B]Series[/B]", url(action="menu_tv"), kodiutil.media("series"), plot="Populares, en emisión, mejor valoradas y por género.")
+    if resume.in_progress():
+        add_dir("[B][COLOR gold]Seguir viendo[/COLOR][/B]", url(action="continue"), kodiutil.media("history"),
+                plot="Películas y episodios que dejaste a medias. Continúan donde lo dejaste.")
+    add_dir("[B]Tendencias[/B]", url(action="list", name="trending"), kodiutil.media("trending"), plot="Lo más visto esta semana.")
+    add_dir("[B]Buscar película o serie[/B]", url(action="search_menu"), kodiutil.media("search"), plot="Busca por título en TMDB.")
+    add_dir("[B]Mis Favoritos de Kodi[/B]", url(action="favourites"), kodiutil.media("favourites"), folder=False,
+            plot="Abre los Favoritos de Kodi. Mantén pulsado un póster para añadirlo.")
+    add_dir("Ajustes", url(action="settings"), kodiutil.media("settings"), folder=False, plot="Fuentes, Telegram, TMDB y TMDb Helper.")
+    finish(cache=False)
+
+
+def menu_movies():
+    add_dir("Populares", url(action="list", name="movie_popular"), kodiutil.media("movies"))
+    add_dir("En cartelera", url(action="list", name="movie_now"), kodiutil.media("movies"))
+    add_dir("Próximos estrenos", url(action="list", name="movie_upcoming"), kodiutil.media("movies"))
+    add_dir("Mejor valoradas", url(action="list", name="movie_top"), kodiutil.media("movies"))
+    add_dir("Tendencias de la semana", url(action="list", name="trending_movie"), kodiutil.media("trending"))
+    add_dir("Géneros", url(action="genres", kind="movie"), kodiutil.media("genres"))
+    add_dir("Buscar película", url(action="new_search", kind="movie"), kodiutil.media("search"), folder=False)
+    finish()
+
+
+def menu_tv():
+    add_dir("Populares", url(action="list", name="tv_popular"), kodiutil.media("series"))
+    add_dir("En emisión", url(action="list", name="tv_onair"), kodiutil.media("series"))
+    add_dir("Mejor valoradas", url(action="list", name="tv_top"), kodiutil.media("series"))
+    add_dir("Tendencias de la semana", url(action="list", name="trending_tv"), kodiutil.media("trending"))
+    add_dir("Géneros", url(action="genres", kind="tv"), kodiutil.media("genres"))
+    add_dir("Buscar serie", url(action="new_search", kind="tv"), kodiutil.media("search"), folder=False)
+    finish()
+
+
+def show_list():
+    name, page = p("name"), p_int("page", 1)
+    rows, total = tmdb.listing(name, page)
+    add_titles(rows, page, min(total, 500), url(action="list", name=name, page=page + 1))
+    finish("movies" if name.startswith("movie") else "tvshows" if name.startswith("tv") else "movies")
+
+
+def show_genres():
+    kind = p("kind")
+    for g in tmdb.genres(kind):
+        add_dir(g["name"], url(action="genre", kind=kind, gid=g["id"]), kodiutil.media("genres"))
+    finish()
+
+
+def show_genre():
+    kind, gid, page = p("kind"), p("gid"), p_int("page", 1)
+    rows, total = tmdb.by_genre(kind, gid, page)
+    add_titles(rows, page, min(total, 500), url(action="genre", kind=kind, gid=gid, page=page + 1))
+    finish("movies" if kind == "movie" else "tvshows")
+
+
+def continue_watching():
+    for row in resume.in_progress():
+        pct = int(row["pos"] * 100 / row["total"])
+        li = xbmcgui.ListItem("%s  [COLOR gold](%s · %d %%)[/COLOR]" % (row.get("title") or row["key"], resume.clock(row["pos"]), pct))
+        art = {"fanart": row.get("fanart") or kodiutil.fanart()}
+        if row.get("poster"):
+            art.update({"poster": row["poster"], "thumb": row["poster"]})
+        li.setArt(art)
+        _info(li, {"title": row.get("title") or "", "plot": "Te quedaste en %s de %s." % (resume.clock(row["pos"]), resume.clock(row["total"])),
+                   "progress": row})
+        li.addContextMenuItems([("Quitar de Seguir viendo", "RunPlugin(%s)" % url(action="forget_progress", key=row["key"]))])
+        xbmcplugin.addDirectoryItem(Ctx.handle, row.get("target") or url(action="noop"), li, True)
+    finish("movies", cache=False, posters=False)
+
+
+def _start_point(kind, tmdb_id, season, episode, title, art):
+    """Pregunta si continuar y deja el aviso para el servicio. None = el usuario canceló."""
+    key = resume.key_for(kind, tmdb_id, season, episode)
+    start = resume.ask_start(key, title)
+    if start is None:
+        return None
+    if season is not None:
+        target = url(action="episode", id=tmdb_id, s=season, e=episode)
+    else:
+        target = url(action="movie", id=tmdb_id)
+    resume.set_pending(key, start, {"title": title, "poster": art.get("poster", ""), "fanart": art.get("fanart", ""), "target": target})
+    return start
+
+
+# =============================================================== búsqueda
+def _history():
+    return kodiutil.read_json(HISTORY_FILE, [])
+
+
+def _remember(text):
+    items = [h for h in _history() if h.lower() != text.lower()]
+    items.insert(0, text)
+    kodiutil.write_json(HISTORY_FILE, items[:20])
+
+
+def search_menu():
+    add_dir("[B][COLOR gold]Nueva búsqueda...[/COLOR][/B]", url(action="new_search"), kodiutil.media("search"), folder=False)
+    for text in _history():
+        add_dir(text, url(action="search_results", q=text), kodiutil.media("history"),
+                context=[("Borrar del historial", "RunPlugin(%s)" % url(action="forget", q=text))])
+    finish(cache=False)
+
+
+def new_search():
+    kind = p("kind")
+    last = (_history() or [""])[0]
+    text = xbmcgui.Dialog().input("Buscar " + ("películas" if kind == "movie" else "series" if kind == "tv" else "películas y series"), last)
+    text = (text or "").strip()
+    if not text:
+        return
+    _remember(text)
+    target = url(action="search", kind=kind, q=text) if kind else url(action="search_results", q=text)
+    xbmc.executebuiltin("ActivateWindow(Videos,%s,return)" % target)
+
+
+def search_results():
+    text = p("q", "")
+    found = {}
+    for kind in ("movie", "tv"):
+        try:
+            rows, _ = tmdb.search(kind, text, 1)
+            found[kind] = rows
+        except TmdbError as exc:
+            return fail_dir(str(exc))
+    movies, shows = found["movie"], found["tv"]
+    if not movies and not shows:
+        add_dir("No hay resultados para «%s»" % text, url(action="search_menu"), kodiutil.media("search"))
+        return finish(cache=False)
+    first = (movies or shows)[0]
+    add_dir("[B]Películas[/B] (%d+)" % len(movies) if len(movies) >= 40 else "[B]Películas[/B] (%d)" % len(movies),
+            url(action="search", kind="movie", q=text), tmdb.poster_url(movies[0].get("poster_path")) if movies else kodiutil.media("movies"))
+    add_dir("[B]Series[/B] (%d+)" % len(shows) if len(shows) >= 40 else "[B]Series[/B] (%d)" % len(shows),
+            url(action="search", kind="tv", q=text), tmdb.poster_url(shows[0].get("poster_path")) if shows else kodiutil.media("series"))
+    finish(cache=False)
+
+
+def search_kind():
+    kind, text, page = p("kind"), p("q", ""), p_int("page", 1)
+    rows, total = tmdb.search(kind, text, page)
+    add_titles(rows, page, total, url(action="search", kind=kind, q=text, page=page + 1))
+    finish("movies" if kind == "movie" else "tvshows")
+
+
+# =============================================================== series
+def show_seasons():
+    show = tmdb.details("tv", p("id"))
+    art = _art(show)
+    meta = _meta(show)
+    for s in show.get("seasons") or []:
+        n = int(s.get("season_number") or 0)
+        if n <= 0:
+            continue
+        li = xbmcgui.ListItem("Temporada %d" % n + (" (%d episodios)" % s["episode_count"] if s.get("episode_count") else ""))
+        sart = dict(art)
+        if s.get("poster_path"):
+            sart.update({"poster": tmdb.poster_url(s["poster_path"]), "thumb": tmdb.poster_url(s["poster_path"])})
+        li.setArt(sart)
+        _info(li, {"title": "Temporada %d" % n, "plot": s.get("overview") or meta["plot"], "season": n,
+                   "tvshowtitle": meta["title"], "mediatype": "season", "year": meta["year"]})
+        xbmcplugin.addDirectoryItem(Ctx.handle, url(action="season", id=show["id"], s=n), li, True)
+    finish("seasons")
+
+
+def show_episodes():
+    tmdb_id, n = p("id"), p_int("s", 1)
+    show = tmdb.details("tv", tmdb_id)
+    data = tmdb.season(tmdb_id, n)
+    art = _art(show)
+    for ep in data.get("episodes") or []:
+        e = int(ep.get("episode_number") or 0)
+        label = "%dx%02d · %s" % (n, e, ep.get("name") or "Episodio %d" % e)
+        li = xbmcgui.ListItem(label)
+        eart = dict(art)
+        if ep.get("still_path"):
+            eart["thumb"] = tmdb.still_url(ep["still_path"])
+        li.setArt(eart)
+        _info(li, {"title": label, "plot": ep.get("overview") or "Sin sinopsis disponible.", "season": n, "episode": e,
+                   "tvshowtitle": tmdb.title_of(show), "mediatype": "episode", "premiered": ep.get("air_date") or "",
+                   "rating": ep.get("vote_average") or 0, "duration": int(ep.get("runtime") or 0) * 60,
+                   "progress": resume.get(resume.key_for("tv", tmdb_id, n, e))})
+        xbmcplugin.addDirectoryItem(Ctx.handle, url(action="episode", id=tmdb_id, s=n, e=e), li, True)
+    finish("episodes")
+
+
+# =============================================================== fuentes
+def _telegram_lookup(row, season, episode, out):
+    try:
+        from .tg import remote
+        if not kodiutil.setting_bool("tg_on", True) or not remote.is_ready():
+            return
+        titles = [tmdb.title_of(row)]
+        orig = row.get("original_title") or row.get("original_name")
+        if orig and orig not in titles:
+            titles.append(orig)
+        out.extend(remote.search(titles, tmdb.year_of(row) if season is None else None, season, episode))
+    except Exception as exc:
+        kodiutil.log("Telegram no disponible para esta búsqueda: %s" % exc)
+
+
+def gather(row, season=None, episode=None):
+    """Busca torrents y Telegram a la vez. Devuelve (torrents, telegram, errores)."""
+    kind = row["media_type"]
+    tg_items = []
+    tg_thread = threading.Thread(target=_telegram_lookup, args=(row, season, episode, tg_items))
+    tg_thread.daemon = True
+    tg_thread.start()
+    torrents, hidden, errors = torrent_finder.find(kind, tmdb.imdb_of(row), season, episode)
+    tg_thread.join(90)
+    kodiutil.log("Fuentes: %d torrents con peers, %d ocultos sin peers, %d Telegram" % (len(torrents), hidden, len(tg_items)))
+    return torrents, tg_items, errors
+
+
+def _torrent_label(item):
+    color = "gold" if item["provider"].startswith("Torrentio") else "lightgreen"
+    rel = item.get("release") or ""
+    rel = rel if len(rel) <= 70 else rel[:67] + "..."
+    return "[COLOR %s][%s][/COLOR] [B]%s[/B] · %d peers · %s — %s" % (
+        color, item["provider"], item["quality"], item["peers"], torrent_finder.human_size(item["size"]), rel)
+
+
+def _tg_label(item):
+    name = item.get("name") or "vídeo"
+    name = name if len(name) <= 70 else name[:67] + "..."
+    return "[COLOR deepskyblue][Telegram][/COLOR] [B]%s[/B] · %s — %s" % (item["quality"], torrent_finder.human_size(item["size"]), name)
+
+
+def _source_plot(meta, details):
+    return "%s\n\n%s" % (details, meta["plot"])
+
+
+def sources_screen(kind, tmdb_id, season=None, episode=None):
+    try:
+        row = tmdb.details(kind, tmdb_id)
+    except TmdbError as exc:
+        return fail_dir(str(exc))
+    art = _art(row)
+    meta = _meta(row)
+    title = meta["title"]
+    ep_name = ""
+    if season is not None:
+        try:
+            for ep in tmdb.season(tmdb_id, season).get("episodes") or []:
+                if int(ep.get("episode_number") or 0) == episode:
+                    ep_name = ep.get("name") or ""
+                    if ep.get("overview"):
+                        meta["plot"] = ep["overview"]
+                    if ep.get("still_path"):
+                        art["thumb"] = tmdb.still_url(ep["still_path"])
+        except TmdbError:
+            pass
+
+    bg = xbmcgui.DialogProgressBG()
+    bg.create(kodiutil.NAME, "Buscando fuentes de %s..." % title)
+    try:
+        torrents, tg_items, errors = gather(row, season, episode)
+    finally:
+        bg.close()
+
+    # Cabecera con la ficha y la sinopsis de TMDB
+    heading = "%s (%d)" % (title, meta["year"]) if meta["year"] else title
+    if season is not None:
+        heading = "%s · %dx%02d %s" % (title, season, episode, ep_name)
+    li = xbmcgui.ListItem("[B][COLOR gold]Sinopsis[/COLOR] · %s[/B]" % heading)
+    li.setArt(art)
+    _info(li, meta)
+    target = url(action="movie" if kind == "movie" else "show", id=tmdb_id)
+    li.addContextMenuItems([_fav_context(heading if season is None else title, target, art.get("poster", ""), None)])
+    xbmcplugin.addDirectoryItem(Ctx.handle, url(action="info", kind=kind, id=tmdb_id, s=season, e=episode), li, False)
+
+    for item in tg_items:
+        li = xbmcgui.ListItem(_tg_label(item))
+        li.setArt(art)
+        info = dict(meta)
+        info["plot"] = _source_plot(meta, "Telegram · %s · %s\n%s" % (item["quality"], torrent_finder.human_size(item["size"]), item.get("name")))
+        _info(li, info)
+        target = url(action="play_tg", kind=kind, id=tmdb_id, s=season, e=episode, fid=item["file_id"],
+                     chat=item.get("chat_id"), msg=item.get("message_id"), size=item.get("size"), name=item.get("name"))
+        xbmcplugin.addDirectoryItem(Ctx.handle, target, li, False)
+
+    for item in torrents:
+        li = xbmcgui.ListItem(_torrent_label(item))
+        li.setArt(art)
+        info = dict(meta)
+        info["plot"] = _source_plot(meta, "%s · %s · %d peers · %s%s\n%s" % (
+            item["provider"], item["quality"], item["peers"], torrent_finder.human_size(item["size"]),
+            (" · " + item["site"]) if item.get("site") else "", item.get("release")))
+        _info(li, info)
+        target = url(action="play_torrent", kind=kind, id=tmdb_id, s=season, e=episode,
+                     magnet=torrent_finder.magnet(item), title=heading)
+        xbmcplugin.addDirectoryItem(Ctx.handle, target, li, False)
+
+    if not torrents and not tg_items:
+        msg = "No hay fuentes con peers ahora mismo"
+        if errors:
+            msg += " (" + ", ".join(errors) + ")"
+        add_dir("[I]%s[/I]" % msg, url(action="noop"), kodiutil.media("info"), folder=False)
+    elif errors:
+        kodiutil.notify(", ".join(errors), ms=4000)
+    finish("episodes" if season is not None else "movies", cache=False, posters=False)
+    if xbmc.getSkinDir() == "skin.estuary":
+        xbmc.executebuiltin("Container.SetViewMode(50)")  # lista: se leen bien las fuentes y se ve póster + sinopsis
+
+
+# =============================================================== reproducción
+def _play_item(kind, tmdb_id, season, episode, label=None):
+    try:
+        row = tmdb.details(kind, tmdb_id)
+    except TmdbError:
+        row = {"media_type": kind, "id": tmdb_id}
+    meta = _meta(row)
+    art = _art(row)
+    name = meta["title"] or label or ""
+    if season is not None:
+        name = "%s %dx%02d" % (meta["title"], season, episode)
+        meta.update({"tvshowtitle": meta["title"], "season": season, "episode": episode, "mediatype": "episode"})
+    li = xbmcgui.ListItem(label or name)
+    li.setArt(art)
+    _info(li, meta)
+    return li, art, name
+
+
+def _opt_int(name):
+    v = p(name)
+    return int(v) if v not in (None, "", "None") else None
+
+
+def play_torrent():
+    kind, tmdb_id = p("kind"), p("id")
+    season, episode = _opt_int("s"), _opt_int("e")
+    li, art, name = _play_item(kind, tmdb_id, season, episode, p("title"))
+    if _start_point(kind, tmdb_id, season, episode, name, art) is None:
+        return
+    elementum_link.play(p("magnet"), kind, tmdb_id, li, season, episode)
+
+
+def play_tg():
+    from .tg import remote
+    kind, tmdb_id = p("kind"), p("id")
+    season, episode = _opt_int("s"), _opt_int("e")
+    if not remote.is_ready():
+        kodiutil.ok("Telegram no está conectado. Conéctalo en Ajustes > Telegram.")
+        return
+    item = {"file_id": p("fid"), "chat_id": p("chat") or 0, "message_id": p("msg") or 0, "size": p("size") or 0, "name": p("name")}
+    stream = remote.stream_url(item)
+    li, art, name = _play_item(kind, tmdb_id, season, episode)
+    if _start_point(kind, tmdb_id, season, episode, name, art) is None:
+        return
+    li.setPath(stream)
+    li.setContentLookup(False)
+    li.setProperty("IsPlayable", "true")
+    kodiutil.log("Telegram stream -> %s" % stream)
+    xbmc.Player().play(stream, li)
+
+
+def pick_and_play():
+    """Usado por TMDb Helper: muestra un selector de fuentes y reproduce."""
+    kind, tmdb_id = p("kind"), p("id")
+    season, episode = _opt_int("season"), _opt_int("episode")
+    try:
+        row = tmdb.details(kind, tmdb_id)
+    except TmdbError as exc:
+        return kodiutil.notify(str(exc), error=True)
+    bg = xbmcgui.DialogProgressBG()
+    bg.create(kodiutil.NAME, "Buscando fuentes...")
+    try:
+        torrents, tg_items, errors = gather(row, season, episode)
+    finally:
+        bg.close()
+    choices = [("tg", x) for x in tg_items] + [("torrent", x) for x in torrents]
+    if not choices:
+        return kodiutil.notify("No hay fuentes con peers", ms=4000)
+    labels = [_tg_label(x) if t == "tg" else _torrent_label(x) for t, x in choices]
+    idx = xbmcgui.Dialog().select("%s · elige fuente" % kodiutil.NAME, labels)
+    if idx < 0:
+        return
+    t, item = choices[idx]
+    if t == "torrent":
+        li, art, name = _play_item(kind, tmdb_id, season, episode)
+        if _start_point(kind, tmdb_id, season, episode, name, art) is None:
+            return
+        elementum_link.play(torrent_finder.magnet(item), kind, tmdb_id, li, season, episode)
+    else:
+        Ctx.params.update({"fid": item["file_id"], "chat": item.get("chat_id"), "msg": item.get("message_id"),
+                           "size": item.get("size"), "name": item.get("name"),
+                           "s": season, "e": episode})
+        play_tg()
+
+
+# =============================================================== acciones sueltas
+def show_info():
+    kind, tmdb_id = p("kind"), p("id")
+    row = tmdb.details(kind, tmdb_id)
+    meta = _meta(row)
+    lines = ["[B]%s[/B] (%s)" % (meta["title"], meta["year"] or "?")]
+    if meta["genres"]:
+        lines.append("Género: " + ", ".join(meta["genres"]))
+    if meta["rating"]:
+        lines.append("Valoración TMDB: %.1f / 10 (%d votos)" % (meta["rating"], meta["votes"]))
+    if meta["cast"]:
+        lines.append("Reparto: " + ", ".join(c["name"] for c in meta["cast"][:8]))
+    plot = meta["plot"]
+    s, e = _opt_int("s"), _opt_int("e")
+    if s is not None and e is not None:
+        for ep in tmdb.season(tmdb_id, s).get("episodes") or []:
+            if int(ep.get("episode_number") or 0) == e:
+                lines.append("Episodio %dx%02d: %s" % (s, e, ep.get("name") or ""))
+                plot = ep.get("overview") or plot
+    lines += ["", plot]
+    xbmcgui.Dialog().textviewer(meta["title"], "\n".join(lines))
+
+
+def toggle_fav():
+    if kodi_favs.add(p("title", ""), p("target", ""), p("thumb", "")):
+        xbmc.executebuiltin("Container.Refresh")
+
+
+def dispatch(argv):
+    Ctx.handle = int(argv[1]) if len(argv) > 1 and argv[1].lstrip("-").isdigit() else -1
+    query = argv[2][1:] if len(argv) > 2 and argv[2].startswith("?") else ""
+    Ctx.params = dict(urllib.parse.parse_qsl(query))
+    action = p("action", "")
+    kodiutil.log("acción=%s %s" % (action or "menu", {k: v for k, v in Ctx.params.items() if k not in ("magnet",)}))
+
+    folder_routes = {
+        "": main_menu, "menu_movies": menu_movies, "menu_tv": menu_tv, "list": show_list,
+        "genres": show_genres, "genre": show_genre, "search_menu": search_menu,
+        "search_results": search_results, "continue": continue_watching, "search": search_kind, "show": show_seasons, "season": show_episodes,
+        "movie": lambda: sources_screen("movie", p("id")),
+        "episode": lambda: sources_screen("tv", p("id"), p_int("s"), p_int("e")),
+    }
+    if action in folder_routes:
+        try:
+            folder_routes[action]()
+        except TmdbError as exc:
+            fail_dir(str(exc))
+        return
+
+    if action == "new_search":
+        new_search()
+    elif action == "play_torrent":
+        play_torrent()
+    elif action == "play_tg":
+        play_tg()
+    elif action == "pick":
+        pick_and_play()
+    elif action == "info":
+        try:
+            show_info()
+        except TmdbError as exc:
+            kodiutil.notify(str(exc), error=True)
+    elif action == "fav":
+        toggle_fav()
+    elif action == "favourites":
+        kodi_favs.open_window()
+    elif action == "settings":
+        kodiutil.addon().openSettings()
+    elif action == "forget":
+        kodiutil.write_json(HISTORY_FILE, [h for h in _history() if h != p("q")])
+        xbmc.executebuiltin("Container.Refresh")
+    elif action == "forget_progress":
+        resume.forget(p("key"))
+        xbmc.executebuiltin("Container.Refresh")
+    elif action == "clear_progress":
+        kodiutil.write_json(resume.STORE, {})
+        kodiutil.notify("Puntos de reanudación borrados")
+    elif action == "clear_history":
+        kodiutil.write_json(HISTORY_FILE, [])
+        kodiutil.notify("Historial de búsquedas borrado")
+    elif action == "clear_cache":
+        tmdb.clear_cache()
+        kodiutil.notify("Caché de TMDB borrada")
+    elif action == "tg_login":
+        from .tg import login
+        login.connect()
+    elif action == "tg_logout":
+        from .tg import login
+        login.disconnect()
+    elif action == "tg_status":
+        from .tg import login
+        login.show_status()
+    elif action == "install_helper":
+        from . import helper_tools
+        helper_tools.install_helper()
+    elif action == "install_player":
+        from . import helper_tools
+        helper_tools.install_player()
+    elif action == "noop":
+        pass
+    else:
+        main_menu()

@@ -1,0 +1,16 @@
+# Generado por tools/build_repo.py
+dist/
+*.zip
+
+# Python
+__pycache__/
+*.py[co]
+
+# Editores / sistema
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Claves por defecto (la CI las genera desde los secretos)
+plugin.video.topiris/resources/lib/keys.py

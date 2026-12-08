@@ -1,0 +1,92 @@
+# CI de Top Iris
+#  - Cada push y cada PR: comprueba la sintaxis Python y los XML de los add-ons.
+#  - Push a main: genera el repositorio Kodi (dist/) y lo publica en GitHub Pages
+#    (https://viddiv72.github.io/TopIris/). Los Kodi que tengan instalado
+#    repository.topiris ven la versión nueva y se actualizan solos.
+#  - Si la versión de plugin.video.topiris no tiene todavía su release vX.Y.Z,
+#    se crea con los dos .zip adjuntos y las notas de CHANGELOG.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Comprobar y generar repositorio
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Comprobaciones
+        run: python tools/build_repo.py --check
+      - name: Generar dist/
+        run: python tools/build_repo.py
+      - name: Versión
+        id: ver
+        run: |
+          v=$(python -c "import xml.etree.ElementTree as E;print(E.parse('plugin.video.topiris/addon.xml').getroot().get('version'))")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: dist
+
+  deploy:
+    name: Publicar en GitHub Pages
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  release:
+    name: Release de la versión
+    needs: [build, deploy]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Crear release si no existe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "La release $tag ya existe; no se crea otra."
+            exit 0
+          fi
+          python tools/build_repo.py
+          # Notas: la sección de esta versión en CHANGELOG.md
+          awk -v v="$VERSION" '
+            $0 ~ "^## " { if (on) exit; if (index($0, v)) { on=1; next } }
+            on { print }' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Top Iris $VERSION" > notes.md
+          repo_zip=$(ls dist/repository.topiris-*.zip | head -n1)
+          gh release create "$tag" \
+            "dist/plugin.video.topiris/plugin.video.topiris-$VERSION.zip" \
+            "$repo_zip" \
+            --title "Top Iris $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
