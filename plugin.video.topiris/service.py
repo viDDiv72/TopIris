@@ -12,7 +12,7 @@ from resources.lib.tg.engine import ENGINE
 from resources.lib.tg.server import LocalServer
 
 SAVE_EVERY = 5
-WARM_EVERY = 2 * 3600
+WARM_EVERY = 30 * 60   # mirar info.json es barato: así Kodi encendido también se entera
 INSIDE_PROP = "topiris_inside_ts"
 ENTERED_PROP = "topiris_entered_ts"
 
@@ -25,6 +25,7 @@ def warm_lists(monitor):
         return
     try:
         catalog.refresh_all()
+        catalog.check_updates()
     except Exception as exc:
         kodiutil.log("Catálogo: fallo al descargar (%s)" % exc)
 

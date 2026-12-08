@@ -1,5 +1,11 @@
 # Cambios de Iris
 
+## 1.2.2~beta1
+- Al abrir Iris se mira si GitHub tiene listas nuevas (un archivo pequeño, `info.json`) y, si las hay, se bajan en el momento. Antes se esperaba hasta 2 horas. Con Kodi encendido, el servicio también lo mira cada 30 minutos.
+- Caché de GitHub mucho más rápida: Peerflix bloqueaba a GitHub y hacía esperar a todos (de 5 min a 43 min por cada 200 títulos). Ahora, si Peerflix se satura, descansa 10 minutos y esos títulos se repasan al día siguiente; con Torrentio se sigue teniendo paciencia.
+- Películas, estrenos y series se comprueban por turnos, así las tres listas crecen a la vez. La lista se publica cada 20 minutos aunque vaya lenta.
+- Incluye mejoras de Codex: los archivos se guardan de forma más segura, se usa la copia anterior de TMDB si falla internet y la ficha ya no espera hasta un minuto a un servidor.
+
 ## 1.2.1
 Versión publicada con todo lo probado en las betas 1.2.1~beta1 a beta8:
 - Ahora se llama **Iris**, con icono principal e iconos de sección nuevos.

@@ -45,13 +45,16 @@ def _fetch(path, params=None, ttl=3600):
     query.update(params or {})
     url = "%s%s?%s" % (API_ROOT, path, urllib.parse.urlencode(query))
     cache = _cache_file(url)
+    cached = None
     if ttl:
         try:
-            if time.time() - os.path.getmtime(cache) < ttl:
-                with open(cache, "r", encoding="utf-8") as fh:
-                    return json.load(fh)
+            age = time.time() - os.path.getmtime(cache)
+            with open(cache, "r", encoding="utf-8") as fh:
+                cached = json.load(fh)
+            if age < ttl:
+                return cached
         except (OSError, ValueError):
-            pass
+            cached = None
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
@@ -61,13 +64,18 @@ def _fetch(path, params=None, ttl=3600):
             raise TmdbError("La clave de TMDB no es válida. Revísala en Ajustes.")
         if exc.code == 404:
             raise TmdbError("TMDB no tiene ese título.")
+        if cached is not None:
+            kodiutil.log("TMDB respondió %d; se usa la caché anterior" % exc.code)
+            return cached
         raise TmdbError("TMDB respondió con error %d." % exc.code)
     except Exception as exc:  # red caída, timeout, DNS...
+        if cached is not None:
+            kodiutil.log("TMDB sin conexión; se usa la caché anterior (%s)" % exc)
+            return cached
         raise TmdbError("No se pudo conectar con TMDB (%s)." % exc)
     if ttl:
         try:
-            with open(cache, "w", encoding="utf-8") as fh:
-                json.dump(data, fh)
+            kodiutil.write_json_path(cache, data)
         except OSError:
             pass
     return data

@@ -18,6 +18,7 @@ Uso:  python tools/build_catalog.py --dir cat [--movie-pages 250] [--minutes 300
 """
 import argparse
 import datetime
+import itertools
 import json
 import os
 import shutil
@@ -202,9 +203,10 @@ def main():
         ("movies", "movie", {"sort_by": "popularity.desc", "vote_count.gte": 40}, args.movie_pages),
         ("series", "tv", {"sort_by": "popularity.desc", "vote_count.gte": 30}, args.series_pages),
     ]
-    pending, seen = [], set()
+    queues, seen = [], set()
     for name, kind, params, pages in plan:
         rows = discover(kind, params, pages)
+        queue = []
         todo = 0
         for row in rows:
             key = "%s:%s" % (kind, row["id"])
@@ -215,13 +217,18 @@ def main():
                 continue
             seen.add(key)
             if due(entry, row, started, today):
-                pending.append((key, kind, row))
+                queue.append((key, kind, row))
                 todo += 1
         print("%s: %d títulos en TMDB, %d por comprobar" % (name, len(rows), todo), flush=True)
+        queues.append(queue)
+
+    # Se reparten por turnos (estreno, película, serie...) para que las tres listas crezcan a la vez.
+    pending = [item for group in itertools.zip_longest(*queues) for item in group if item]
 
     torrent_finder.reset_limits()
-    # Ritmo suave y paciencia: Torrentio y Peerflix bloquean (429) si se les pregunta deprisa.
-    torrent_finder.PATIENT = True
+    # Ritmo suave. Con Torrentio se espera lo que haga falta tras un 429; Peerflix bloquea
+    # mucho a GitHub, así que si se satura descansa 10 min y esos títulos se repasan mañana.
+    torrent_finder.PATIENT = {"Torrentio"}
     torrent_finder._MIN_GAP.update({"Torrentio": args.gap, "Peerflix": 1.5})
     done = found = unsure = skipped = 0
     last_push = time.time()
@@ -239,31 +246,32 @@ def main():
                 skipped += 1  # se acabó el tiempo (o falló TMDB): se hará mañana
                 continue
             with lock:
+                torrent_finder.reset_limits()  # Peerflix vuelve tras su descanso
                 done += 1
                 entry = state.get(key) or {}
                 if res["imdb"]:
                     entry["imdb"] = res["imdb"]
                 if res["ok"] is None or (not res["ok"] and not res["sure"]):
-                    unsure += 1
+                    unsure += 1  # no se guarda el «no»: se repasa mañana
                     if entry:
                         state[key] = entry
-                    continue
-                entry.update({"ok": bool(res["ok"]), "ts": int(time.time())})
-                if res["ok"]:
-                    entry["row"] = row
-                    found += 1
                 else:
-                    entry.pop("row", None)
-                state[key] = entry
+                    entry.update({"ok": bool(res["ok"]), "ts": int(time.time())})
+                    if res["ok"]:
+                        entry["row"] = row
+                        found += 1
+                    else:
+                        entry.pop("row", None)
+                    state[key] = entry
                 if done % 200 == 0:
                     print("  %d/%d comprobados (%d nuevos con enlaces, %d sin respuesta) · %d min" % (
                         done, len(pending), found, unsure, (time.time() - started) // 60), flush=True)
+                if args.push and time.time() - last_push > PUSH_EVERY:
+                    # Se publica a medias cada 20 min: las listas de Kodi crecen sin esperar al final.
                     save(state_path, state)
-                    if args.push and time.time() - last_push > PUSH_EVERY:
-                        # Se publica a medias: las listas de Kodi crecen sin esperar al final.
-                        write_lists(state, args.dir, today, {"partial": True})
-                        publish(args.dir)
-                        last_push = time.time()
+                    write_lists(state, args.dir, today, {"partial": True})
+                    publish(args.dir)
+                    last_push = time.time()
 
     save(state_path, state)
     info = write_lists(state, args.dir, today, {"checked_now": done, "new_with_links": found,

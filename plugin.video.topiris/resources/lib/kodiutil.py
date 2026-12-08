@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 """Utilidades comunes de Kodi para Iris."""
+import itertools
 import json
 import os
+import threading
+import time
 
 import xbmc
 import xbmcaddon
@@ -10,6 +13,7 @@ import xbmcvfs
 
 ADDON_ID = "plugin.video.topiris"
 NAME = "Iris"
+_WRITE_COUNTER = itertools.count()
 
 
 def addon():
@@ -97,9 +101,49 @@ def read_json(name, default):
         return default
 
 
+def write_json_path(path, data):
+    """Guarda JSON de forma atómica incluso si hay dos procesos de Kodi a la vez.
+
+    El servicio y el plugin se ejecutan en intérpretes distintos. Un nombre temporal
+    fijo (`archivo.tmp`) hacía que ambos pudieran escribir o reemplazar el mismo
+    fichero a la vez. El temporal único se crea en la misma carpeta para conservar
+    la atomicidad de ``os.replace`` también en Windows y Android.
+    """
+    folder = os.path.dirname(path)
+    if folder and not os.path.isdir(folder):
+        try:
+            os.makedirs(folder)
+        except OSError:
+            if not os.path.isdir(folder):
+                raise
+    # No depende de entropía aleatoria (algunos Android TV pueden tardar al arrancar)
+    # y sigue siendo único entre procesos, hilos y escrituras del mismo hilo.
+    while True:
+        tmp = "%s.%s.%s.%s.tmp" % (path, os.getpid(), threading.get_ident(), next(_WRITE_COUNTER))
+        try:
+            fh = open(tmp, "x", encoding="utf-8")
+            break
+        except FileExistsError:
+            continue
+    try:
+        with fh:
+            json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
+        # Windows puede negar durante unos milisegundos dos reemplazos simultáneos
+        # sobre el mismo destino. Se reintenta solo ese error transitorio.
+        for attempt in range(8):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                if attempt == 7:
+                    raise
+                time.sleep(min(0.2, 0.01 * (2 ** attempt)))
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
 def write_json(name, data):
-    path = os.path.join(profile_path(), name)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, ensure_ascii=False)
-    os.replace(tmp, path)
+    write_json_path(os.path.join(profile_path(), name), data)

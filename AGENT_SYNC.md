@@ -81,7 +81,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 **Caché de GitHub** (`catalog.yml` + `tools/build_catalog.py`)
 - Corre cada día (04:17 UTC) y también a mano: *Actions → Catálogo diario → Run workflow*.
 - Recorre TMDB (películas, estrenos del último año y series), comprueba Torrentio/Peerflix y guarda `movies.json`, `estrenos.json`, `series.json`, `info.json` y `state.json` en la rama `catalogo`.
-- Kodi lee esas listas de `raw.githubusercontent.com/viDDiv72/TopIris/catalogo/`.
+- Kodi lee esas listas de `raw.githubusercontent.com/viDDiv72/TopIris/catalogo/`. Al abrir Iris mira `info.json` y, si cambió `updated`, baja las listas (`catalog.check_updates`).
 - Es incremental: lo que tiene enlaces se recuerda siempre; lo que no, se vuelve a mirar a los 7 días (al día siguiente si es un estreno).
 - Mínimo **800 títulos por lista** (4 páginas). Publica a medias cada 20 minutos.
 - La rama se reescribe con un solo commit (no crece).
@@ -89,7 +89,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 **Límites de los servidores**
 - Torrentio y Peerflix devuelven **429** si se les pregunta deprisa.
-- En la caché de GitHub se va despacio y con paciencia (`torrent_finder.PATIENT`).
+- En la caché de GitHub se va despacio; solo se espera con paciencia a Torrentio (`torrent_finder.PATIENT = {"Torrentio"}`). Peerflix, si se satura, descansa 10 min y lo dudoso se repasa al día siguiente.
 - En Kodi, un proveedor saturado descansa 10 minutos.
 - Telegram no se usa en comprobaciones masivas (FLOOD_WAIT).
 
@@ -106,7 +106,15 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **1.2.2~beta1** (Claude, 08/12/2026, aprobado por el usuario): se canceló la carga 48065223751 y su registro mostró que Peerflix (429) frenaba todo (131 esperas de hasta 120 s; 200 títulos en 43 min). `torrent_finder.PATIENT` pasa a ser un conjunto de proveedores: en la caché solo se espera con paciencia a Torrentio; Peerflix descansa 10 min (`_BROKEN`) y su «no» dudoso se repasa al día siguiente. `build_catalog.py`: las tres listas se comprueban por turnos, publica cada 20 min por tiempo (no solo cada 200) y `reset_limits()` en el bucle. Kodi: `catalog.check_updates()` mira `info.json` al abrir el menú principal (máx. 1 vez/min) y baja las listas si cambió `updated`; el servicio lo hace cada 30 min. El usuario aprobó incluir las mejoras locales de Codex en esta beta. Archivos: torrent_finder.py, build_catalog.py, catalog.py, navigator.py, service.py, addon.xml, CHANGELOG.md.
 - **Regla nueva** (Claude, 08/12/2026, pedida por el usuario): avisar antes de aplicar cualquier cambio y esperar su visto bueno; todo cambio aplicado se anota aquí (regla 0).
+- **Mejoras locales sin publicar** (Codex, 08/12/2026): escrituras JSON atómicas
+  resistentes a concurrencia y a bloqueos breves de Windows; catálogos locales sin
+  espera de red, índice reutilizado y actualización paralela; TMDB usa la caché
+  anterior si falla la red; Torrentio/Peerflix ya no dejan consultas vivas hasta un
+  minuto. Archivos: `kodiutil.py`, `catalog.py`, `catalog_tmdb.py`,
+  `torrent_finder.py`. Validado con `build_repo.py --check` y pruebas funcionales;
+  sin cambio de versión, commit, push ni publicación.
 - **1.2.1 publicada** (Claude, 08/12/2026): betas 1~8 aprobadas por el usuario. Canal Estable = 1.2.1. Siguiente beta: 1.2.2~beta1.
 - **1.2.1~beta8** (Claude): el servicio desactiva una vez por aparato el ajuste de Kodi `filelists.showparentdiritems` (carpeta «..» arriba de las listas), apuntado en `prefs.json`. Archivo: service.py.
 - **1.2.1~beta7** (Claude): caché de GitHub con mínimo 800 por lista y publicación a medias cada 20 min; Kodi ya no comprueba en el momento al pasar de página; ficha más rápida con Peerflix saturado; creado este archivo.

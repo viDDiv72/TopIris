@@ -206,6 +206,10 @@ def add_titles(rows, page, total, next_target):
 
 # =============================================================== menús
 def main_menu():
+    try:
+        catalog.check_updates()  # ¿GitHub tiene listas nuevas? (archivo pequeño, máx. 1 vez/min)
+    except Exception as exc:
+        kodiutil.log("Catálogo: %s" % exc)
     # Los Ajustes siguen a mano: pulsación larga (menú contextual) sobre cualquier opción.
     settings = [("Ajustes de Iris", "RunPlugin(%s)" % url(action="settings"))]
     add_dir("[B]Películas[/B]", url(action="cat", name="movies"), kodiutil.media("movies"),
