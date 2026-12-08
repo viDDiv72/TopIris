@@ -91,6 +91,21 @@ class ResumeTracker(object):
         self.last_save = time.time()
 
 
+def hide_parent_folder():
+    """Quita la carpeta «..» de arriba de las listas (se vuelve atrás con el mando).
+
+    Es un ajuste general de Kodi: se cambia una sola vez por aparato, así si el usuario
+    lo vuelve a activar en Kodi no se le toca más."""
+    prefs = kodiutil.read_json("prefs.json", {})
+    if prefs.get("parent_hidden"):
+        return
+    res = kodiutil.jsonrpc("Settings.SetSettingValue", {"setting": "filelists.showparentdiritems", "value": False})
+    if res.get("result") is True:
+        prefs["parent_hidden"] = True
+        kodiutil.write_json("prefs.json", prefs)
+        kodiutil.log("Carpeta «..» de las listas desactivada")
+
+
 def main():
     monitor = xbmc.Monitor()
     player = xbmc.Player()
@@ -99,6 +114,10 @@ def main():
         return
     if ENGINE.remembered() and native.installed():
         ENGINE.boot(allow_download=False)
+    try:
+        hide_parent_folder()
+    except Exception as exc:
+        kodiutil.log("No se pudo quitar la carpeta «..»: %s" % exc)
     tracker = ResumeTracker(player)
     marker = "127.0.0.1:%d/tg/" % server.port
     playing_tg = False

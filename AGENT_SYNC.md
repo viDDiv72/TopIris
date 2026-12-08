@@ -105,6 +105,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **1.2.1~beta8** (Claude): el servicio desactiva una vez por aparato el ajuste de Kodi `filelists.showparentdiritems` (carpeta «..» arriba de las listas), apuntado en `prefs.json`. Archivo: service.py.
 - **1.2.1~beta7** (Claude): caché de GitHub con mínimo 800 por lista y publicación a medias cada 20 min; Kodi ya no comprueba en el momento al pasar de página; ficha más rápida con Peerflix saturado; creado este archivo.
 - **1.2.1~beta6** (Claude): flecha «Anterior» junto a «Siguiente»; Peerflix saturado descansa 10 min.
 - **1.2.1~beta5** (Claude): flecha «Siguiente» propia al final de la página.

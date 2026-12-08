@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.1~beta8
+- Fuera la carpeta «..» de arriba de las listas (se vuelve atrás con el mando). Es un ajuste general de Kodi («Mostrar elementos de carpeta superior»): Iris lo desactiva una sola vez en cada aparato; si se vuelve a activar en Kodi, no se toca más.
+
 ## 1.2.1~beta7
 - Caché de GitHub con al menos 800 títulos (4 páginas) en Películas, Estrenos y Series, y publicación a medias cada 20 minutos mientras se carga.
 - Al pasar de página ya no se comprueba nada en el momento: todo sale de GitHub, así Kodi no se queda «pensando». En la última página no hay «Siguiente».
