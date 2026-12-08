@@ -79,8 +79,11 @@ def filter_rows(rows, progress=None, found=0, target=0):
                     verdict[k] = True  # sin respuesta: se muestra y se comprobará al entrar
                 else:
                     verdict[k] = ok
-                    if sure:  # un «no» con Peerflix saturado no se guarda: se repite la próxima vez
+                    if sure:
                         store[k] = {"ok": ok, "ts": now}
+                    elif not ok:
+                        # «No» con Peerflix saturado: se recuerda solo 1 hora y luego se repite.
+                        store[k] = {"ok": False, "ts": now - TTL_NO + 3600}
                 hits += 1 if verdict[k] else 0
                 if progress and (done % 4 == 0 or done == len(pending)):
                     have = found + known + hits

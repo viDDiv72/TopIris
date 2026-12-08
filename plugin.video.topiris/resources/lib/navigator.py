@@ -240,13 +240,15 @@ def show_catalog():
     for row in rows[start:start + PER_PAGE]:
         add_title(row, favs)
     pages = (len(rows) + PER_PAGE - 1) // PER_PAGE
+    if page > 1:
+        add_prev(url(action="cat", name=name, page=page - 1))
     if page < pages:
         add_next(url(action="cat", name=name, page=page + 1))
     else:
         # Se acabó la lista de GitHub: «Siguiente» sigue con más títulos comprobados en el momento
         # (sin repetir los que ya salieron).
         fallback = CATALOG_FALLBACK.get(name, "movie_popular")
-        add_next(url(action="list", name=fallback, page=1, skip=name))
+        add_next(url(action="list", name=fallback, page=1, skip=name, last=page))
     finish(content)
 
 
@@ -254,6 +256,15 @@ def add_next(target):
     add_dir("[B][COLOR gold]Siguiente »[/COLOR][/B]", target, kodiutil.media("siguiente"),
             plot="Ir a la página siguiente con más títulos.")
 
+
+def add_prev(target):
+    """Flecha de vuelta: va justo antes de «Siguiente» y lleva a la página anterior."""
+    add_dir("[B][COLOR gold]« Anterior[/COLOR][/B]", target, kodiutil.media("anterior"),
+            plot="Volver a la página anterior.")
+
+
+def _with_hist(target, hist):
+    return target + ("&" + urllib.parse.urlencode({"hist": ",".join(str(h) for h in hist)}) if hist else "")
 
 def menu_movies():
     add_dir("Populares", url(action="list", name="movie_popular"), kodiutil.media("movies"))
@@ -319,15 +330,23 @@ def linked_rows(fetch, page, limit=500, progress=True):
     return rows, cur, min(total or 1, limit)
 
 
-def _list_titles(fetch, page, next_url, limit=500):
+def _list_titles(fetch, page, next_url, limit=500, first_prev=None):
+    """Las páginas en vivo no tienen número fijo (cada una junta varias de TMDB): en `hist` se
+    apunta dónde empezó cada página anterior para que «Anterior» lleve justo a la de antes.
+    first_prev: adónde vuelve «Anterior» desde la primera página (p. ej. la última de GitHub)."""
     rows, cur, total = linked_rows(fetch, page, limit)
     if not rows:
         add_dir("[I]No hay títulos con enlaces[/I]", url(action="noop"), kodiutil.media("info"), folder=False)
     favs = kodi_favs.known_paths()
     for row in rows:
         add_title(row, favs)
+    hist = [int(h) for h in (p("hist") or "").split(",") if h.isdigit()]
+    if hist:
+        add_prev(_with_hist(next_url(hist[-1]), hist[:-1]))
+    elif first_prev:
+        add_prev(first_prev)
     if cur < total:
-        add_next(next_url(cur + 1))
+        add_next(_with_hist(next_url(cur + 1), hist + [page]))
 
 
 def show_list():
@@ -341,7 +360,8 @@ def show_list():
         def fetch(n):
             found, pages = tmdb.listing(name, n)
             return [r for r in found if "%s:%s" % (r.get("media_type"), r.get("id")) not in known], pages
-    _list_titles(fetch, page, lambda n: url(action="list", name=name, page=n, skip=skip))
+    back = url(action="cat", name=skip, page=p_int("last", 1)) if skip else None
+    _list_titles(fetch, page, lambda n: url(action="list", name=name, page=n, skip=skip, last=p("last")), first_prev=back)
     finish("movies" if name.startswith("movie") else "tvshows" if name.startswith("tv") else "movies")
 
 

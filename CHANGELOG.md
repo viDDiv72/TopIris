@@ -1,5 +1,10 @@
 # Cambios de Iris
 
+## 1.2.1~beta6
+- Flecha «Anterior» (icono propio) junto a «Siguiente», al final de cada página: vuelve a la página anterior, una a una, hasta la primera. En la página 1 solo sale «Siguiente».
+- Si Peerflix está saturado, se le deja descansar 10 minutos en vez de volver a preguntarle en cada bloque: las listas en vivo cargan bastante más rápido.
+- Los títulos «sin enlaces» comprobados con Peerflix saturado se recuerdan 1 hora (antes se repetían en cada carga).
+
 ## 1.2.1~beta5
 - Nueva flecha «Siguiente» (icono propio), siempre al final de la página, centrada y del tamaño de un póster.
 

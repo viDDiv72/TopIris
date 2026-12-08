@@ -225,7 +225,8 @@ _LIMITS = {"Torrentio": threading.BoundedSemaphore(4), "Peerflix": threading.Bou
 _MIN_GAP = {"Torrentio": 0.0, "Peerflix": 1.0}   # segundos entre consultas
 _LAST = {}
 _COOLDOWN = {}            # proveedor -> hora hasta la que no se le pregunta (tras un 429)
-_BROKEN = set()           # proveedores que siguen saturados: no se les pregunta más en esta ronda
+_BROKEN = {}              # proveedor saturado -> hora hasta la que no se le vuelve a preguntar
+BROKEN_FOR = 600          # 10 minutos
 _COOL_LOCK = threading.Lock()
 PATIENT = False           # catálogo de GitHub: no rendirse nunca, esperar lo que haga falta tras un 429
 
@@ -249,7 +250,7 @@ def _quick_streams(provider, base, kind, imdb_id, season, episode):
     else:
         path = "/stream/movie/%s.json" % imdb_id
     for attempt in range(1, 9 if PATIENT else 4):
-        if provider in _BROKEN:
+        if _BROKEN.get(provider, 0) > time.time():
             raise RateLimited(provider)
         _wait_cooldown(provider)
         with _LIMITS.get(provider, threading.BoundedSemaphore(1)):
@@ -274,15 +275,19 @@ def _quick_streams(provider, base, kind, imdb_id, season, episode):
     if PATIENT:
         raise RateLimited(provider)
     with _COOL_LOCK:
-        _BROKEN.add(provider)
-    kodiutil.log("%s sigue saturado: no se le pregunta más en esta comprobación" % provider)
+        first = _BROKEN.get(provider, 0) <= time.time()
+        _BROKEN[provider] = time.time() + BROKEN_FOR
+    if first:
+        kodiutil.log("%s sigue saturado: no se le pregunta en %d minutos" % (provider, BROKEN_FOR // 60))
     raise RateLimited(provider)
 
 
 def reset_limits():
-    """Nueva ronda de comprobaciones: se vuelve a preguntar a todos."""
+    """Nueva ronda de comprobaciones: se vuelve a preguntar a los que ya cumplieron su descanso."""
     with _COOL_LOCK:
-        _BROKEN.clear()
+        now = time.time()
+        for provider in [p for p, until in _BROKEN.items() if until <= now]:
+            del _BROKEN[provider]
 
 
 def has_links(kind, imdb_id, season=None, episode=None):
