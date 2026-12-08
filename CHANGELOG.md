@@ -1,5 +1,15 @@
 # Cambios de Iris
 
+## 1.2.1
+Versión publicada con todo lo probado en las betas 1.2.1~beta1 a beta8:
+- Ahora se llama **Iris**, con icono principal e iconos de sección nuevos.
+- Menú principal: Películas, Estrenos, Series, Buscar película o serie y Seguir viendo. Los Ajustes están en la pulsación larga.
+- Listas preparadas cada día en GitHub: solo títulos con enlaces, 200 pósters por página, flechas «Anterior» y «Siguiente» al final y sin esperas al pasar de página.
+- Ficha propia: enlaces a la izquierda, póster, datos y sinopsis a la derecha.
+- Enlaces separados por fuente (Telegram, Torrentio, Peerflix): 2 por calidad (4K, 1080p y 720p), los de más peers.
+- Series: capítulos vistos y a medias marcados, y opción «Marcar como visto / no visto».
+- Al abrir Iris siempre se entra por el menú principal; sin la carpeta «..» arriba de las listas.
+- Arreglos de reanudación y de saturación de Torrentio y Peerflix.
 ## 1.2.1~beta8
 - Fuera la carpeta «..» de arriba de las listas (se vuelve atrás con el mando). Es un ajuste general de Kodi («Mostrar elementos de carpeta superior»): Iris lo desactiva una sola vez en cada aparato; si se vuelve a activar en Kodi, no se toca más.
 
