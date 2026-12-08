@@ -1,10 +1,12 @@
 # CI de Top Iris
-#  - Cada push y cada PR: comprueba la sintaxis Python y los XML de los add-ons.
-#  - Push a main: genera el repositorio Kodi (dist/) y lo publica en GitHub Pages
-#    (https://viddiv72.github.io/TopIris/). Los Kodi que tengan instalado
-#    repository.topiris ven la versión nueva y se actualizan solos.
-#  - Si la versión de plugin.video.topiris no tiene todavía su release vX.Y.Z,
-#    se crea con los dos .zip adjuntos y las notas de CHANGELOG.md.
+#  - Cada push y cada PR: comprueba sintaxis Python, XML y número de versión.
+#  - Push a main: genera los dos canales del repositorio Kodi y los publica en
+#    GitHub Pages:
+#      https://viddiv72.github.io/TopIris/       Estable (última versión publicada)
+#      https://viddiv72.github.io/TopIris/beta/  Beta    (lo último de main)
+#  - Si la versión de main no tiene todavía su release, se crea:
+#      1.2.3        -> release v1.2.3 (publicada)
+#      1.2.3~beta1  -> release v1.2.3-beta1 (marcada como pre-release)
 name: CI
 
 on:
@@ -28,20 +30,43 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+      beta: ${{ steps.ver.outputs.beta }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Comprobaciones
         run: python tools/build_repo.py --check
-      - name: Generar dist/
-        run: python tools/build_repo.py
       - name: Versión
         id: ver
         run: |
           v=$(python -c "import xml.etree.ElementTree as E;print(E.parse('plugin.video.topiris/addon.xml').getroot().get('version'))")
+          tag="v${v/\~/-}"
+          case "$v" in *~beta*) beta=true ;; *) beta=false ;; esac
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "beta=$beta" >> "$GITHUB_OUTPUT"
+          echo "Versión $v ($tag, beta=$beta)"
+      - name: Canal Estable (dist/)
+        env:
+          BETA: ${{ steps.ver.outputs.beta }}
+        run: |
+          if [ "$BETA" = "false" ]; then
+            python tools/build_repo.py --out dist
+          else
+            # Última versión publicada: la etiqueta vX.Y.Z más alta (sin -beta)
+            stable=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -v -- '-beta' | sort -V | tail -n1)
+            if [ -z "$stable" ]; then echo "::error::No hay ninguna versión publicada todavía"; exit 1; fi
+            echo "Estable: $stable"
+            git worktree add /tmp/estable "$stable"
+            python tools/build_repo.py --out dist --plugin-root /tmp/estable
+          fi
+      - name: Canal Beta (dist/beta/)
+        run: python tools/build_repo.py --out dist/beta
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
@@ -73,20 +98,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ needs.build.outputs.tag }}
+          BETA: ${{ needs.build.outputs.beta }}
         run: |
-          tag="v$VERSION"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "La release $tag ya existe; no se crea otra."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "La release $TAG ya existe; no se crea otra."
             exit 0
           fi
-          python tools/build_repo.py
-          # Notas: la sección de esta versión en CHANGELOG.md
+          python tools/build_repo.py --out out
+          # Notas: la sección "## <versión>" de CHANGELOG.md
           awk -v v="$VERSION" '
-            $0 ~ "^## " { if (on) exit; if (index($0, v)) { on=1; next } }
+            /^## / { if (on) exit; t=$0; sub(/^## +/, "", t); sub(/ +$/, "", t); if (t == v) { on=1; next } }
             on { print }' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Top Iris $VERSION" > notes.md
-          repo_zip=$(ls dist/repository.topiris-*.zip | head -n1)
-          gh release create "$tag" \
-            "dist/plugin.video.topiris/plugin.video.topiris-$VERSION.zip" \
-            "$repo_zip" \
-            --title "Top Iris $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+          name="${TAG#v}"
+          mkdir assets
+          cp "out/plugin.video.topiris/plugin.video.topiris-$VERSION.zip" "assets/plugin.video.topiris-$name.zip"
+          cp out/repository.topiris-*.zip out/repository.topiris.beta-*.zip assets/
+          if [ "$BETA" = "true" ]; then
+            gh release create "$TAG" assets/* --title "Top Iris $name" --notes-file notes.md \
+              --target "$GITHUB_SHA" --prerelease
+          else
+            gh release create "$TAG" assets/* --title "Top Iris $name" --notes-file notes.md \
+              --target "$GITHUB_SHA" --latest
+          fi

@@ -7,7 +7,8 @@ reproducción de torrents con **Elementum**. Pensado para Kodi 20+ en Android TV
 | Ruta | Qué es |
 |---|---|
 | `plugin.video.topiris/` | El add-on (código propio) |
-| `repository.topiris/` | Repositorio Kodi: hace que Top Iris se actualice solo |
+| `repository.topiris/` | Repositorio Kodi Estable: Top Iris se actualiza solo con las versiones publicadas |
+| `repository.topiris.beta/` | Repositorio Kodi Beta: recibe también las betas (equipo de pruebas) |
 | `tools/build_repo.py` | Genera `dist/` (zips + `addons.xml` + `addons.xml.md5`) |
 | `.github/workflows/ci.yml` | Comprueba, publica el repositorio en GitHub Pages y crea la release |
 | `CHANGELOG.md` | Historial de versiones |
@@ -16,7 +17,8 @@ reproducción de torrents con **Elementum**. Pensado para Kodi 20+ en Android TV
 1. **Ajustes → Sistema → Add-ons →** activa *Orígenes desconocidos*.
 2. **Ajustes → Explorador de archivos → Añadir fuente →** `https://viddiv72.github.io/TopIris/`
    y llámala `topiris`.
-3. **Add-ons → Instalar desde archivo zip → topiris →** `repository.topiris-1.0.0.zip`.
+3. **Add-ons → Instalar desde archivo zip → topiris →** `repository.topiris-1.0.0.zip`
+   (en el PC de pruebas: `repository.topiris.beta-1.0.0.zip`, y en el paso 4 elige el repositorio Beta).
 4. **Add-ons → Instalar desde repositorio → Top Iris · Repositorio → Add-ons de vídeo → Top Iris → Instalar.**
 
 Desde ese momento Kodi busca actualizaciones del repositorio y actualiza Top Iris solo
@@ -26,15 +28,33 @@ Para forzarlo: Add-ons → Mis add-ons → Repositorios → Top Iris · Reposito
 También se puede instalar el `.zip` de cualquier [release](https://github.com/viDDiv72/TopIris/releases),
 pero así **no** se actualiza solo: mejor el repositorio.
 
+## Canales: Beta y Estable
+| Canal | Repositorio Kodi | Dirección | Quién lo usa |
+|---|---|---|---|
+| **Estable** | `repository.topiris` | `https://viddiv72.github.io/TopIris/` | Android TV y el resto de Kodi |
+| **Beta** | `repository.topiris.beta` | `https://viddiv72.github.io/TopIris/beta/` | Solo el PC de pruebas |
+
+El canal Beta recibe cada beta **y** cada versión publicada. El Estable solo las publicadas.
+
+## Números de versión
+- **Beta:** lleva el número con el que se publicará + `~betaN` → `1.2.1~beta1`, `1.2.1~beta2`, …
+  (en GitHub aparece como `v1.2.1-beta1`, marcada como *pre-release*).
+- **Publicada:** la misma versión sin `~betaN` → `1.2.1`.
+- Siguiente versión: sube el último número → `1.2.2`, `1.2.3` … `1.2.9`.
+  Después del 9 sube el del medio y se vuelve a 0 → `1.3.0`, `1.3.1` … `1.3.9`, `1.4.0` …
+- De `1.9.9` se pasa a `2.0.0`.
+
+Ejemplo: `1.2.1~beta1` → `1.2.1~beta2` → **`1.2.1`** → `1.2.2~beta1` → **`1.2.2`** → … → **`1.2.9`** → `1.3.0~beta1` → **`1.3.0`**
+
 ## Sacar una versión nueva
-1. Haz los cambios en `plugin.video.topiris/` y sube `version` en `plugin.video.topiris/addon.xml`
-   (Kodi solo actualiza si la versión es mayor).
-2. Añade la entrada en `CHANGELOG.md` con un título `## X.Y.Z`.
+1. Haz los cambios en `plugin.video.topiris/` y pon el número en `version` de
+   `plugin.video.topiris/addon.xml` (beta `X.Y.Z~betaN` o publicada `X.Y.Z`).
+2. Añade la entrada en `CHANGELOG.md` con un título `## <versión>` (igual que en addon.xml).
 3. Commit y push a `main`.
 
-La CI hace el resto: comprueba el código, publica el repositorio en GitHub Pages y crea la
-release `vX.Y.Z` con los zips y las notas del CHANGELOG. En unos minutos los Kodi con el
-repositorio instalado reciben la actualización.
+La CI hace el resto: comprueba el código, publica los dos canales en GitHub Pages y crea la
+release con los zips y las notas del CHANGELOG. En unos minutos los Kodi reciben la
+actualización según su canal.
 
 Comprobar en local (necesita Python 3): `python tools/build_repo.py --check`
 

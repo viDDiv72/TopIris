@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="repository.topiris.beta" name="[B][COLOR gold]Top[/COLOR] Iris[/B] · Repositorio [COLOR orange]Beta[/COLOR]" version="1.0.0" provider-name="Top Iris">
+    <extension point="xbmc.addon.repository" name="Repositorio Top Iris Beta">
+        <dir>
+            <info compressed="false">https://viddiv72.github.io/TopIris/beta/addons.xml</info>
+            <checksum>https://viddiv72.github.io/TopIris/beta/addons.xml.md5</checksum>
+            <datadir zip="true">https://viddiv72.github.io/TopIris/beta/</datadir>
+        </dir>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="es_ES">Repositorio de pruebas de Top Iris: recibe también las versiones beta</summary>
+        <summary lang="en_GB">Top Iris test repository: also receives beta versions</summary>
+        <description lang="es_ES">Solo para el equipo de pruebas. Con este repositorio Top Iris se actualiza con cada beta (1.2.1 beta1, beta2...) y también con las versiones publicadas. Para los demás equipos usa el repositorio normal.</description>
+        <description lang="en_GB">For the test device only. Top Iris updates with every beta and with every published version.</description>
+        <platform>all</platform>
+        <assets>
+            <icon>icon.png</icon>
+            <fanart>fanart.jpg</fanart>
+        </assets>
+    </extension>
+</addon>

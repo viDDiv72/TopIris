@@ -1,5 +1,8 @@
 # Cambios de Top Iris
 
+## Sin publicar
+- Canal Beta (`repository.topiris.beta`) para el equipo de pruebas; el canal Estable solo recibe versiones publicadas.
+
 ## 1.2.0
 - Repositorio Kodi propio (`repository.topiris`): Kodi actualiza Top Iris automáticamente.
 - Telegram: la calidad se saca de la resolución real del vídeo cuando el nombre del archivo no la dice.
