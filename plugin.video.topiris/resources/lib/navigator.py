@@ -288,7 +288,7 @@ def bygenre_menu():
     for g in sorted(counts, key=lambda g: names[g]):
         add_dir("%s (%d)" % (names[g], counts[g]), url(action="filt", name=name, by="genre", val=g),
                 kodiutil.media("genres"))
-    finish(view=VIEW_BIG_LIST, title="Por género")
+    finish("files", view=VIEW_ICON_WALL, title="Por género")  # Muro de iconos: mismo motivo que en la lista de género
 
 
 def show_filtered():

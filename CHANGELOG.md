@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta13
+- Por género (carpeta de géneros) en Muro de iconos, como las listas de cada género.
+
 ## 1.2.3~beta12
 - Prueba: dentro de año o género, Muro de iconos con contenido «files» (el skin solo muestra el muro con ese contenido).
 
