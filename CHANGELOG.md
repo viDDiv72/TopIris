@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta17
+- Imágenes propias para las carpetas Por año y Por género de Películas y Series.
+
 ## 1.2.3~beta16
 - Imágenes propias para cada género (películas y series) en la lista de géneros.
 

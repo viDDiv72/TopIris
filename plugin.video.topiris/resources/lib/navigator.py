@@ -258,10 +258,10 @@ def _kind_of(name):
 def catalog_menu():
     """Películas o Series: primero elegir cómo ver la lista."""
     name = p("name", "movies")
-    icon = kodiutil.media("series" if name == "series" else "movies")
-    add_dir("[B]Todas[/B]", url(action="cat", name=name), icon)
-    add_dir("[B]Por año[/B]", url(action="byyear", name=name), icon)
-    add_dir("[B]Por género[/B]", url(action="bygenre", name=name), kodiutil.media("genres"))
+    kind = "series" if name == "series" else "movies"
+    add_dir("[B]Todas[/B]", url(action="cat", name=name), kodiutil.media(kind))
+    add_dir("[B]Por año[/B]", url(action="byyear", name=name), kodiutil.media(kind + "_year"))
+    add_dir("[B]Por género[/B]", url(action="bygenre", name=name), kodiutil.media(kind + "_genre"))
     finish(view=VIEW_LIST, title=CAT_TITLE.get(name))
 
 
