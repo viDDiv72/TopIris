@@ -314,7 +314,7 @@ def show_filtered():
         add_title(row, favs)
     if page < pages:
         add_next(url(page=page + 1, **base))
-    finish("files", view=VIEW_ICON_WALL, title=title)  # Muro de iconos solo existe con contenido «files» en Estuary
+    finish("files", view=VIEW_BIG_LIST, title=title)  # Lista ampliada dentro de cada año o género
 
 
 def _page_link(label, target, plot):

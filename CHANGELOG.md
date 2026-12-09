@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta14
+- Dentro de cada año y de cada género (series y películas): Lista ampliada.
+
 ## 1.2.3~beta13
 - Por género (carpeta de géneros) en Muro de iconos, como las listas de cada género.
 
