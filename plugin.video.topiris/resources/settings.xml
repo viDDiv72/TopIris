@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
-<settings version="1">
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
     <category label="Telegram">
         <setting type="action" label="[COLOR deepskyblue]Conectar Telegram[/COLOR]" action="RunPlugin(plugin://plugin.video.topiris/?action=tg_login)" option="close"/>
         <setting type="action" label="Desconectar Telegram" action="RunPlugin(plugin://plugin.video.topiris/?action=tg_logout)" option="close"/>

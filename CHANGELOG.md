@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta5
+- Arreglado: el botón de ajustes de Iris decía que el add-on no se podía configurar (formato de settings.xml).
+
 ## 1.2.3~beta4
 - El botón atrás vuelve página a página: de la página 2 a la 1 y de la 1 al menú principal (las páginas se abren en su propia ventana).
 
