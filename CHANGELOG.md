@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta4
+- El botón atrás vuelve página a página: de la página 2 a la 1 y de la 1 al menú principal (las páginas se abren en su propia ventana).
+
 ## 1.2.3~beta3
 - «« Anterior» y «Siguiente »» al final de cada lista: dos filas, sin icono de carpeta (la imagen es transparente; el texto lleva las flechas).
 

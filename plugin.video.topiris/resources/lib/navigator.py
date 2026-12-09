@@ -252,15 +252,18 @@ def show_catalog():
     finish(content, view=VIEW_LIST)
 
 
+def _page_link(label, target, plot):
+    """Página nueva en su propia ventana (como «ActivateWindow … return»): así el botón atrás vuelve a la página anterior y no salta fuera de Iris."""
+    add_dir(label, url(action="go", to=target), kodiutil.media("vacio"), plot=plot)
+
+
 def add_next(target):
-    add_dir("[B][COLOR gold]Siguiente »[/COLOR][/B]", target, kodiutil.media("vacio"),
-            plot="Ir a la página siguiente con más títulos.")
+    _page_link("[B][COLOR gold]Siguiente »[/COLOR][/B]", target, "Ir a la página siguiente con más títulos.")
 
 
 def add_prev(target):
     """Flecha de vuelta: va justo antes de «Siguiente» y lleva a la página anterior."""
-    add_dir("[B][COLOR gold]« Anterior[/COLOR][/B]", target, kodiutil.media("vacio"),
-            plot="Volver a la página anterior.")
+    _page_link("[B][COLOR gold]« Anterior[/COLOR][/B]", target, "Volver a la página anterior.")
 
 
 def _with_hist(target, hist):
@@ -882,6 +885,12 @@ def dispatch(argv):
         "movie": lambda: sources_screen("movie", p("id")),
         "episode": lambda: sources_screen("tv", p("id"), p_int("s"), p_int("e")),
     }
+    if action == "go":
+        # Página siguiente o anterior: se abre en su propia ventana, así «atrás» vuelve a la página de antes.
+        xbmcplugin.endOfDirectory(Ctx.handle, succeeded=False)
+        time.sleep(1.5)  # Kodi termina de «fallar» la carpeta antes de abrir la página
+        xbmc.executebuiltin("ActivateWindow(Videos,%s,return)" % p("to"))
+        return
     if not action:
         xbmcgui.Window(10000).clearProperty("topiris_entered_ts")  # ya está en el menú principal
     elif action in folder_routes and not p("fav") and _came_from_outside():
