@@ -308,14 +308,14 @@ def show_filtered():
     rows = catalog.load(name) or []
     if by == "year":
         sel = [r for r in rows if str(_row_year(r)) == val]
-        title = "Por año · %s" % val
+        title = "Películas · %s" % val
     else:
         try:
             gid = int(val)
         except ValueError:
             gid = -1
         sel = [r for r in rows if gid in (r.get("genre_ids") or [])]
-        title = "Por género · %s" % _genre_names(_kind_of(name)).get(gid, "")
+        title = "Películas · %s" % _genre_names(_kind_of(name)).get(gid, "")
     pages = max(1, (len(sel) + PER_PAGE - 1) // PER_PAGE)
     start = (page - 1) * PER_PAGE
     base = dict(action="filt", name=name, by=by, val=val)
@@ -613,7 +613,7 @@ def show_seasons():
         _info(li, {"title": "Temporada %d" % n, "plot": s.get("overview") or meta["plot"], "season": n,
                    "tvshowtitle": meta["title"], "mediatype": "season", "year": meta["year"]})
         xbmcplugin.addDirectoryItem(Ctx.handle, url(action="season", id=show["id"], s=n), li, True)
-    finish("seasons", view=VIEW_BIG_LIST)
+    finish("seasons", view=VIEW_BIG_LIST, title="Series · %s" % tmdb.title_of(show))
 
 
 def show_episodes():
@@ -647,7 +647,7 @@ def show_episodes():
                    "rating": ep.get("vote_average") or 0, "duration": int(ep.get("runtime") or 0) * 60,
                    "progress": progress})
         xbmcplugin.addDirectoryItem(Ctx.handle, url(action="episode", id=tmdb_id, s=n, e=e), li, True)
-    finish("episodes", view=VIEW_INFO_WALL)
+    finish("episodes", view=VIEW_INFO_WALL, title="Series · %s" % tmdb.title_of(show))
 
 
 # =============================================================== fuentes

@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta22
+- Encabezado: temporadas y capítulos muestran «Series · Nombre»; películas por año o género muestran «Películas · valor».
+
 ## 1.2.3~beta21
 - Dentro de un año (películas y series) pasa a Lista ampliada. Por año y Por género siguen en Muro de iconos.
 
