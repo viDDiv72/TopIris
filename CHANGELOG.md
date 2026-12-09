@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta11
+- Dentro de un año o género: vista Lista ampliada (el Muro de iconos no se aplicaba en Kodi).
+
 ## 1.2.3~beta10
 - Por año y Por género: vista Lista ampliada. Títulos dentro de un año o género: Muro de iconos. Arriba a la izquierda: Series, Películas, Estrenos, Por año, Por género (dentro: «Por año · 2026», «Por género · Drama»).
 

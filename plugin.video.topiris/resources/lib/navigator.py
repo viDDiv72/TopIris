@@ -314,7 +314,7 @@ def show_filtered():
         add_title(row, favs)
     if page < pages:
         add_next(url(page=page + 1, **base))
-    finish("tvshows" if name == "series" else "movies", view=VIEW_ICON_WALL, title=title)
+    finish("tvshows" if name == "series" else "movies", view=VIEW_BIG_LIST, title=title)
 
 
 def _page_link(label, target, plot):
