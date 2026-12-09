@@ -106,6 +106,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **Prueba de paginación en Kodi real** (Claude, 09/12/2026, 1.2.3~beta6): Películas, Estrenos y Series: «Siguiente» abre la página 2, «« Anterior» vuelve a la 1 y el botón atrás vuelve a la página anterior. No se cambió código.
 - **1.2.3~beta6** (Claude, 09/12/2026): «« Anterior» pasa arriba de la lista y «Siguiente »» al final (películas, estrenos, series, búsqueda y listas en vivo). Probado en el Kodi de este equipo: en Series, «Siguiente» abre la página 2, «Anterior» vuelve a la 1 y atrás vuelve a la 2. No he podido confirmar a ojo si el icono de carpeta sigue en la fila en vista de lista.
 - **1.2.3~beta5** (Claude, 09/12/2026): el botón de ajustes decía «este add-on no se puede configurar». Causa: en `settings.xml` puse un encabezado `<settings version="1">` que Kodi 20 no acepta; vuelve a `<settings>`. Probado en el Kodi de este equipo: se abre «Ajustes del Add-on».
 - **Prueba en Kodi real** (Claude, 09/12/2026, 1.2.3~beta4): reproducido Breaking Bad 1x01 hasta el 98 % → se guardó como visto y el servicio abrió la elección de fuente de 1x02. Reproducido 5x16 (último de la serie) hasta el 97 % → guardado como visto y no se abrió ningún siguiente; el aviso «Serie finalizada» no se pudo confirmar en pantalla. Chernobyl 1x05 no tiene fuentes con peers. No se cambió código.
