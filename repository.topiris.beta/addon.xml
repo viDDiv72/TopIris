@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="repository.topiris.beta" name="Iris · Repositorio [COLOR orange]Beta[/COLOR]" version="1.0.2" provider-name="Iris">
+<addon id="repository.topiris.beta" name="Iris · Repositorio [COLOR orange]Beta[/COLOR]" version="1.0.3" provider-name="Iris">
     <extension point="xbmc.addon.repository" name="Repositorio Iris Beta">
         <dir>
             <info compressed="false">https://viddiv72.github.io/TopIris/beta/addons.xml</info>
