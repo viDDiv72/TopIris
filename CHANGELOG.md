@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta9
+- Series y Películas: al entrar, carpetas «Todas», «Por año» y «Por género» (géneros de TMDB). Una serie o película con varios géneros sale en cada uno.
+
 ## 1.2.3
 Publicada como estable. Incluye todo lo de las betas 1.2.3~beta1 a 1.2.3~beta8 (sin beta en el repositorio estable).
 

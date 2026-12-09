@@ -8,7 +8,7 @@ import xbmc
 import xbmcgui
 import xbmcplugin
 
-from . import catalog_tmdb as tmdb
+from . import catalog, catalog_tmdb as tmdb
 from . import elementum_link, kodi_favs, kodiutil, resume, torrent_finder
 from .catalog_tmdb import TmdbError
 
@@ -203,11 +203,11 @@ def main_menu():
         kodiutil.log("Catálogo: %s" % exc)
     # Los Ajustes siguen a mano: pulsación larga (menú contextual) sobre cualquier opción.
     settings = [("Ajustes de Iris", "RunPlugin(%s)" % url(action="settings"))]
-    add_dir("[B]Películas[/B]", url(action="cat", name="movies"), kodiutil.media("movies"),
+    add_dir("[B]Películas[/B]", url(action="catmenu", name="movies"), kodiutil.media("movies"),
             plot="Todas las películas con enlaces, de la más popular a la menos.", context=settings)
     add_dir("[B]Estrenos[/B]", url(action="cat", name="estrenos"), kodiutil.media("estrenos"),
             plot="Películas del último año con enlaces, las más nuevas primero.", context=settings)
-    add_dir("[B]Series[/B]", url(action="cat", name="series"), kodiutil.media("series"),
+    add_dir("[B]Series[/B]", url(action="catmenu", name="series"), kodiutil.media("series"),
             plot="Series con enlaces, de la más popular a la menos.", context=settings)
     add_dir("[B]Buscar película o serie[/B]", url(action="search_menu"), kodiutil.media("search"),
             plot="Busca entre las películas y series con enlaces.", context=settings)
@@ -240,6 +240,76 @@ def show_catalog():
     # En la última página no hay «Siguiente»: todo sale de GitHub ya comprobado, Kodi no
     # se pone a comprobar títulos en el momento (eso era lo que lo dejaba «pensando»).
     finish(content, view=VIEW_LIST)
+
+
+def _row_year(row):
+    d = row.get("release_date") or row.get("first_air_date") or ""
+    return int(d[:4]) if len(d) >= 4 and d[:4].isdigit() else 0
+
+
+def _kind_of(name):
+    return "tv" if name == "series" else "movie"
+
+
+def catalog_menu():
+    """Películas o Series: primero elegir cómo ver la lista."""
+    name = p("name", "movies")
+    icon = kodiutil.media("series" if name == "series" else "movies")
+    add_dir("[B]Todas[/B]", url(action="cat", name=name), icon)
+    add_dir("[B]Por año[/B]", url(action="byyear", name=name), icon)
+    add_dir("[B]Por género[/B]", url(action="bygenre", name=name), kodiutil.media("genres"))
+    finish(view=VIEW_LIST)
+
+
+def byyear_menu():
+    name = p("name", "movies")
+    years = {}
+    for row in catalog.load(name) or []:
+        y = _row_year(row)
+        if y:
+            years[y] = years.get(y, 0) + 1
+    icon = kodiutil.media("series" if name == "series" else "movies")
+    for y in sorted(years, reverse=True):
+        add_dir("%d (%d)" % (y, years[y]), url(action="filt", name=name, by="year", val=y), icon)
+    finish(view=VIEW_LIST)
+
+
+def bygenre_menu():
+    name = p("name", "movies")
+    names = _genre_names(_kind_of(name))
+    counts = {}
+    for row in catalog.load(name) or []:
+        for g in row.get("genre_ids") or []:
+            if g in names:
+                counts[g] = counts.get(g, 0) + 1
+    for g in sorted(counts, key=lambda g: names[g]):
+        add_dir("%s (%d)" % (names[g], counts[g]), url(action="filt", name=name, by="genre", val=g),
+                kodiutil.media("genres"))
+    finish(view=VIEW_LIST)
+
+
+def show_filtered():
+    name, by, val, page = p("name", "movies"), p("by", ""), p("val", ""), p_int("page", 1)
+    rows = catalog.load(name) or []
+    if by == "year":
+        sel = [r for r in rows if str(_row_year(r)) == val]
+    else:
+        try:
+            gid = int(val)
+        except ValueError:
+            gid = -1
+        sel = [r for r in rows if gid in (r.get("genre_ids") or [])]
+    pages = max(1, (len(sel) + PER_PAGE - 1) // PER_PAGE)
+    start = (page - 1) * PER_PAGE
+    base = dict(action="filt", name=name, by=by, val=val)
+    favs = kodi_favs.known_paths()
+    if page > 1:
+        add_prev(url(page=page - 1, **base))
+    for row in sel[start:start + PER_PAGE]:
+        add_title(row, favs)
+    if page < pages:
+        add_next(url(page=page + 1, **base))
+    finish("tvshows" if name == "series" else "movies", view=VIEW_LIST)
 
 
 def _page_link(label, target, plot):
@@ -869,7 +939,8 @@ def dispatch(argv):
     kodiutil.log("acción=%s %s" % (action or "menu", {k: v for k, v in Ctx.params.items() if k not in ("magnet",)}))
 
     folder_routes = {
-        "": main_menu, "cat": show_catalog, "menu_movies": menu_movies, "menu_tv": menu_tv, "list": show_list,
+        "": main_menu, "cat": show_catalog, "catmenu": catalog_menu, "byyear": byyear_menu,
+        "bygenre": bygenre_menu, "filt": show_filtered, "menu_movies": menu_movies, "menu_tv": menu_tv, "list": show_list,
         "genres": show_genres, "genre": show_genre, "search_menu": search_menu,
         "search_results": search_results, "continue": continue_watching, "search": search_kind, "show": show_seasons, "season": show_episodes,
         "movie": lambda: sources_screen("movie", p("id")),
