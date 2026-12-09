@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta8
+- Orden de fuentes: primero Torrentio, luego Peerflix y al final Telegram; dentro de cada uno, de más calidad a menos y por peers.
+
 ## 1.2.3~beta7
 - Quitada la opción «Añadir a Favoritos de Kodi» del menú de mantener pulsado: queda la de Kodi «Añadir a favoritos».
 

@@ -624,17 +624,17 @@ def _facts(meta, season=None, episode=None, ep_name=""):
     return "\n\n".join(lines)
 
 
-SOURCE_ORDER = {"Telegram": 0, "Torrentio": 1, "Peerflix": 2}
+SOURCE_ORDER = {"Torrentio": 0, "Peerflix": 1, "Telegram": 2}
 
 
 def _ordered_choices(tg_items, torrents):
-    """Primero todo el 4K, luego 1080p y luego 720p; dentro, Telegram, Torrentio y Peerflix."""
+    """Primero Torrentio, luego Peerflix y al final Telegram; dentro de cada uno, de más calidad a menos y por peers."""
     choices = [("tg", x) for x in tg_items] + [("torrent", x) for x in torrents]
 
     def key(choice):
         t, item = choice
         source = "Telegram" if t == "tg" else item["provider"]
-        return (-torrent_finder.QUALITY_ORDER.get(item.get("quality"), 0), SOURCE_ORDER.get(source, 9),
+        return (SOURCE_ORDER.get(source, 9), -torrent_finder.QUALITY_ORDER.get(item.get("quality"), 0),
                 -int(item.get("peers") or 0))
     return sorted(choices, key=key)  # sorted es estable: Telegram mantiene su orden
 
