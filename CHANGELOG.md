@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta19
+- La lista de años (Por año, películas y series) pasa a Muro de iconos.
+
 ## 1.2.3~beta18
 - Imagen de terror: películas (género Terror) y series (género Misterio).
 
