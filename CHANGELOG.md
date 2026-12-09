@@ -1,5 +1,17 @@
 # Cambios de Iris
 
+## 1.2.4
+Publicada desde las betas 1.2.3~beta5 a 1.2.3~beta22:
+- Botón de ajustes del add-on corregido.
+- «« Anterior» arriba y «Siguiente »» abajo, en películas, estrenos y series.
+- Quitada la opción «Añadir a favoritos de Kodi» del menú de Iris (se mantiene la de Kodi).
+- Orden de fuentes fijo: Torrentio, Peerflix, Telegram.
+- Series y películas: carpetas «Por año» y «Por género» (géneros de TMDB).
+- Imágenes propias por género (películas y series), y para Terror y Animación.
+- Vistas: Por año (muro de iconos), dentro de un año (lista ampliada), Por género (muro de iconos), dentro de un género (lista ampliada).
+- Encabezados: «Series · Nombre» en temporadas y capítulos; «Películas · valor» en películas por año o género.
+- Nuevo icono principal de Iris (y de los repositorios, a 1.0.3).
+
 ## 1.2.3~beta22
 - Encabezado: temporadas y capítulos muestran «Series · Nombre»; películas por año o género muestran «Películas · valor».
 
