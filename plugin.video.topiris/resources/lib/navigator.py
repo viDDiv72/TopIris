@@ -253,13 +253,13 @@ def show_catalog():
 
 
 def add_next(target):
-    add_dir("[B][COLOR gold]Siguiente »[/COLOR][/B]", target, kodiutil.media("siguiente"),
+    add_dir("[B][COLOR gold]Siguiente »[/COLOR][/B]", target, kodiutil.media("vacio"),
             plot="Ir a la página siguiente con más títulos.")
 
 
 def add_prev(target):
     """Flecha de vuelta: va justo antes de «Siguiente» y lleva a la página anterior."""
-    add_dir("[B][COLOR gold]« Anterior[/COLOR][/B]", target, kodiutil.media("anterior"),
+    add_dir("[B][COLOR gold]« Anterior[/COLOR][/B]", target, kodiutil.media("vacio"),
             plot="Volver a la página anterior.")
 
 

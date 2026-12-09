@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta3
+- «« Anterior» y «Siguiente »» al final de cada lista: dos filas, sin icono de carpeta (la imagen es transparente; el texto lleva las flechas).
+
 ## 1.2.3~beta2
 - Corregido: el menú principal no comprobaba las listas nuevas de GitHub (faltaba un import).
 - Búsqueda de títulos y menú de Películas o Series en «Lista ampliada» (en «Lista» Kodi lo mostraba como muro).
