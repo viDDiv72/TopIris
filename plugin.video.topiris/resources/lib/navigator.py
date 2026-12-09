@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Pantallas y rutas de Iris."""
+import os
 import threading
 import time
 import urllib.parse
@@ -277,6 +278,12 @@ def byyear_menu():
     finish(view=VIEW_BIG_LIST, title="Por año")
 
 
+def _genre_icon(gid):
+    """Imagen propia del género (resources/media/genres/<id TMDB>.png); si no hay, la genérica."""
+    own = kodiutil.media("genres/%d" % gid)
+    return own if os.path.exists(own) else kodiutil.media("genres")
+
+
 def bygenre_menu():
     name = p("name", "movies")
     names = _genre_names(_kind_of(name))
@@ -287,7 +294,7 @@ def bygenre_menu():
                 counts[g] = counts.get(g, 0) + 1
     for g in sorted(counts, key=lambda g: names[g]):
         add_dir("%s (%d)" % (names[g], counts[g]), url(action="filt", name=name, by="genre", val=g),
-                kodiutil.media("genres"))
+                _genre_icon(g))
     finish("files", view=VIEW_ICON_WALL, title="Por género")  # Muro de iconos: mismo motivo que en la lista de género
 
 

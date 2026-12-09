@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta16
+- Imágenes propias para cada género (películas y series) en la lista de géneros.
+
 ## 1.2.3~beta15
 - Dentro de cada año (series y películas): Muro de iconos. Dentro de cada género: Lista ampliada.
 
