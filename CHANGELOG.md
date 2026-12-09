@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3
+Publicada como estable. Incluye todo lo de las betas 1.2.3~beta1 a 1.2.3~beta8 (sin beta en el repositorio estable).
+
 ## 1.2.3~beta8
 - Orden de fuentes: primero Torrentio, luego Peerflix y al final Telegram; dentro de cada uno, de más calidad a menos y por peers.
 
