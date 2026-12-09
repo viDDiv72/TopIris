@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta6
+- «« Anterior» va arriba de la lista y «Siguiente »» al final, en todas las listas paginadas.
+
 ## 1.2.3~beta5
 - Arreglado: el botón de ajustes de Iris decía que el add-on no se podía configurar (formato de settings.xml).
 

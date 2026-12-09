@@ -240,11 +240,11 @@ def show_catalog():
         return finish(content, view=VIEW_LIST)
     start = (page - 1) * PER_PAGE
     favs = kodi_favs.known_paths()
-    for row in rows[start:start + PER_PAGE]:
-        add_title(row, favs)
     pages = (len(rows) + PER_PAGE - 1) // PER_PAGE
     if page > 1:
         add_prev(url(action="cat", name=name, page=page - 1))
+    for row in rows[start:start + PER_PAGE]:
+        add_title(row, favs)
     if page < pages:
         add_next(url(action="cat", name=name, page=page + 1))
     # En la última página no hay «Siguiente»: todo sale de GitHub ya comprobado, Kodi no
@@ -341,13 +341,13 @@ def _list_titles(fetch, page, next_url, limit=500, first_prev=None):
     if not rows:
         add_dir("[I]No hay títulos con enlaces[/I]", url(action="noop"), kodiutil.media("info"), folder=False)
     favs = kodi_favs.known_paths()
-    for row in rows:
-        add_title(row, favs)
     hist = [int(h) for h in (p("hist") or "").split(",") if h.isdigit()]
     if hist:
         add_prev(_with_hist(next_url(hist[-1]), hist[:-1]))
     elif first_prev:
         add_prev(first_prev)
+    for row in rows:
+        add_title(row, favs)
     if cur < total:
         add_next(_with_hist(next_url(cur + 1), hist + [page]))
 
@@ -496,10 +496,10 @@ def search_kind():
     rows = _catalog_matches(kind, text)
     start = (page - 1) * PER_PAGE
     favs = kodi_favs.known_paths()
-    for row in rows[start:start + PER_PAGE]:
-        add_title(row, favs)
     if page > 1:
         add_prev(url(action="search", kind=kind, q=text, page=page - 1))
+    for row in rows[start:start + PER_PAGE]:
+        add_title(row, favs)
     if start + PER_PAGE < len(rows):
         add_next(url(action="search", kind=kind, q=text, page=page + 1))
     finish("movies" if kind == "movie" else "tvshows", view=VIEW_LIST)
