@@ -51,17 +51,17 @@ def add_dir(label, target, icon=None, folder=True, plot="", context=None):
     xbmcplugin.addDirectoryItem(Ctx.handle, target, li, folder)
 
 
-ESTUARY_VIEWS = {1: 51, 2: 54, 3: 500, 4: 50}  # Pósters | Póster+sinopsis | Muro | Lista
+# Vistas fijas de Estuary (no se pueden cambiar desde Ajustes):
+#   50 = Lista · 55 = Lista ampliada · 54 = Muro de información
+VIEW_LIST, VIEW_BIG_LIST, VIEW_INFO_WALL = 50, 55, 54
 
 
-def finish(content="", cache=False, posters=True):
+def finish(content="", cache=False, view=None):
     if content:
         xbmcplugin.setContent(Ctx.handle, content)
     xbmcplugin.endOfDirectory(Ctx.handle, succeeded=True, cacheToDisc=cache)
-    if posters and content in ("movies", "tvshows", "seasons"):
-        view = ESTUARY_VIEWS.get(kodiutil.setting_int("view_mode", 2))
-        if view and xbmc.getSkinDir() == "skin.estuary":
-            xbmc.executebuiltin("Container.SetViewMode(%d)" % view)
+    if view and xbmc.getSkinDir() == "skin.estuary":
+        xbmc.executebuiltin("Container.SetViewMode(%d)" % view)
 
 
 def fail_dir(msg):
@@ -219,10 +219,8 @@ def main_menu():
     add_dir("[B]Series[/B]", url(action="cat", name="series"), kodiutil.media("series"),
             plot="Series con enlaces, de la más popular a la menos.", context=settings)
     add_dir("[B]Buscar película o serie[/B]", url(action="search_menu"), kodiutil.media("search"),
-            plot="Busca por título en TMDB.", context=settings)
-    add_dir("[B]Seguir viendo[/B]", url(action="continue"), kodiutil.media("history"),
-            plot="Películas y episodios que dejaste a medias. Continúan donde lo dejaste.", context=settings)
-    finish(cache=False)
+            plot="Busca entre las películas y series con enlaces.", context=settings)
+    finish(cache=False, view=VIEW_BIG_LIST)
 
 
 # Si GitHub aún no tiene la lista (o no hay internet hacia GitHub) se hace como antes:
@@ -238,7 +236,7 @@ def show_catalog():
     if not rows:
         fallback = CATALOG_FALLBACK.get(name, "movie_popular")
         _list_titles(lambda n: tmdb.listing(fallback, n), page, lambda n: url(action="list", name=fallback, page=n))
-        return finish(content)
+        return finish(content, view=VIEW_LIST)
     start = (page - 1) * PER_PAGE
     favs = kodi_favs.known_paths()
     for row in rows[start:start + PER_PAGE]:
@@ -250,7 +248,7 @@ def show_catalog():
         add_next(url(action="cat", name=name, page=page + 1))
     # En la última página no hay «Siguiente»: todo sale de GitHub ya comprobado, Kodi no
     # se pone a comprobar títulos en el momento (eso era lo que lo dejaba «pensando»).
-    finish(content)
+    finish(content, view=VIEW_LIST)
 
 
 def add_next(target):
@@ -275,7 +273,7 @@ def menu_movies():
     add_dir("Tendencias de la semana", url(action="list", name="trending_movie"), kodiutil.media("trending"))
     add_dir("Géneros", url(action="genres", kind="movie"), kodiutil.media("genres"))
     add_dir("Buscar película", url(action="new_search", kind="movie"), kodiutil.media("search"), folder=False)
-    finish()
+    finish(view=VIEW_LIST)
 
 
 def menu_tv():
@@ -285,7 +283,7 @@ def menu_tv():
     add_dir("Tendencias de la semana", url(action="list", name="trending_tv"), kodiutil.media("trending"))
     add_dir("Géneros", url(action="genres", kind="tv"), kodiutil.media("genres"))
     add_dir("Buscar serie", url(action="new_search", kind="tv"), kodiutil.media("search"), folder=False)
-    finish()
+    finish(view=VIEW_LIST)
 
 
 PER_PAGE = 200      # pósters por página de Iris (solo títulos con enlaces)
@@ -363,20 +361,20 @@ def show_list():
             return [r for r in found if "%s:%s" % (r.get("media_type"), r.get("id")) not in known], pages
     back = url(action="cat", name=skip, page=p_int("last", 1)) if skip else None
     _list_titles(fetch, page, lambda n: url(action="list", name=name, page=n, skip=skip, last=p("last")), first_prev=back)
-    finish("movies" if name.startswith("movie") else "tvshows" if name.startswith("tv") else "movies")
+    finish("movies" if name.startswith("movie") else "tvshows" if name.startswith("tv") else "movies", view=VIEW_LIST)
 
 
 def show_genres():
     kind = p("kind")
     for g in tmdb.genres(kind):
         add_dir(g["name"], url(action="genre", kind=kind, gid=g["id"]), kodiutil.media("genres"))
-    finish()
+    finish(view=VIEW_LIST)
 
 
 def show_genre():
     kind, gid, page = p("kind"), p("gid"), p_int("page", 1)
     _list_titles(lambda n: tmdb.by_genre(kind, gid, n), page, lambda n: url(action="genre", kind=kind, gid=gid, page=n))
-    finish("movies" if kind == "movie" else "tvshows")
+    finish("movies" if kind == "movie" else "tvshows", view=VIEW_LIST)
 
 
 def continue_watching():
@@ -394,7 +392,7 @@ def continue_watching():
                    "progress": row})
         li.addContextMenuItems([("Quitar de Seguir viendo", "RunPlugin(%s)" % url(action="forget_progress", key=row["key"]))])
         xbmcplugin.addDirectoryItem(Ctx.handle, row.get("target") or url(action="noop"), li, True)
-    finish("movies", cache=False, posters=False)
+    finish("movies", cache=False, view=VIEW_LIST)
 
 
 def _start_point(kind, tmdb_id, season, episode, title, art):
@@ -427,7 +425,7 @@ def search_menu():
     for text in _history():
         add_dir(text, url(action="search_results", q=text), kodiutil.media("history"),
                 context=[("Borrar del historial", "RunPlugin(%s)" % url(action="forget", q=text))])
-    finish(cache=False)
+    finish(cache=False, view=VIEW_BIG_LIST)
 
 
 def new_search():
@@ -442,32 +440,65 @@ def new_search():
     xbmc.executebuiltin("ActivateWindow(Videos,%s,return)" % target)
 
 
+def _norm(text):
+    """Minúsculas y sin tildes, para que «pelicula» encuentre «Película»."""
+    import unicodedata
+    text = unicodedata.normalize("NFKD", str(text or "").lower())
+    return "".join(c for c in text if not unicodedata.combining(c))
+
+
+def _catalog_matches(kind, text):
+    """Busca en las listas ya comprobadas de GitHub (sin preguntar a nadie)."""
+    from . import catalog
+    q = _norm(text).strip()
+    seen, out = set(), []
+    bg = xbmcgui.DialogProgressBG()
+    bg.create(kodiutil.NAME, "Buscando...")
+    try:
+        for name in catalog.NAMES:
+            for row in catalog.load(name) or []:
+                if not isinstance(row, dict) or (kind and row.get("media_type") != kind):
+                    continue
+                key = (row.get("media_type"), row.get("id"))
+                if key in seen:
+                    continue
+                names = " ".join(str(row.get(k) or "") for k in ("title", "name", "original_title", "original_name"))
+                if q and q in _norm(names):
+                    seen.add(key)
+                    out.append(row)
+    finally:
+        bg.close()
+    return out
+
+
 def search_results():
     text = p("q", "")
-    found = {}
-    for kind in ("movie", "tv"):
-        try:
-            rows, _ = tmdb.search(kind, text, 1)
-            found[kind] = rows
-        except TmdbError as exc:
-            return fail_dir(str(exc))
-    movies, shows = found["movie"], found["tv"]
+    movies = _catalog_matches("movie", text)
+    shows = _catalog_matches("tv", text)
     if not movies and not shows:
         add_dir("No hay resultados para «%s»" % text, url(action="search_menu"), kodiutil.media("search"))
-        return finish(cache=False)
+        return finish(cache=False, view=VIEW_LIST)
     if movies:
         add_dir("[B]Películas[/B] con «%s»" % text, url(action="search", kind="movie", q=text),
-                tmdb.poster_url(movies[0].get("poster_path")) or kodiutil.media("movies"))
+                kodiutil.media("movies"))
     if shows:
         add_dir("[B]Series[/B] con «%s»" % text, url(action="search", kind="tv", q=text),
-                tmdb.poster_url(shows[0].get("poster_path")) or kodiutil.media("series"))
-    finish(cache=False)
+                kodiutil.media("series"))
+    finish(cache=False, view=VIEW_LIST)
 
 
 def search_kind():
     kind, text, page = p("kind"), p("q", ""), p_int("page", 1)
-    _list_titles(lambda n: tmdb.search(kind, text, n), page, lambda n: url(action="search", kind=kind, q=text, page=n))
-    finish("movies" if kind == "movie" else "tvshows")
+    rows = _catalog_matches(kind, text)
+    start = (page - 1) * PER_PAGE
+    favs = kodi_favs.known_paths()
+    for row in rows[start:start + PER_PAGE]:
+        add_title(row, favs)
+    if page > 1:
+        add_prev(url(action="search", kind=kind, q=text, page=page - 1))
+    if start + PER_PAGE < len(rows):
+        add_next(url(action="search", kind=kind, q=text, page=page + 1))
+    finish("movies" if kind == "movie" else "tvshows", view=VIEW_LIST)
 
 
 # =============================================================== series
@@ -501,7 +532,7 @@ def show_seasons():
         _info(li, {"title": "Temporada %d" % n, "plot": s.get("overview") or meta["plot"], "season": n,
                    "tvshowtitle": meta["title"], "mediatype": "season", "year": meta["year"]})
         xbmcplugin.addDirectoryItem(Ctx.handle, url(action="season", id=show["id"], s=n), li, True)
-    finish("seasons")
+    finish("seasons", view=VIEW_BIG_LIST)
 
 
 def show_episodes():
@@ -535,7 +566,7 @@ def show_episodes():
                    "rating": ep.get("vote_average") or 0, "duration": int(ep.get("runtime") or 0) * 60,
                    "progress": progress})
         xbmcplugin.addDirectoryItem(Ctx.handle, url(action="episode", id=tmdb_id, s=n, e=e), li, True)
-    finish("episodes")
+    finish("episodes", view=VIEW_INFO_WALL)
 
 
 # =============================================================== fuentes

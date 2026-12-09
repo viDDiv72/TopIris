@@ -40,6 +40,7 @@ class ResumeTracker(object):
         self.last_save = 0
         self.pos = 0.0
         self.total = 0.0
+        self.finished = None
 
     @staticmethod
     def _ours(path):
@@ -58,6 +59,9 @@ class ResumeTracker(object):
         if not playing:
             self._store()
             kodiutil.log("Reanudación: guardado %s en %ds de %ds" % (self.active["key"], self.pos, self.total))
+            key = self.active["key"]
+            if key.startswith("tv:") and resume.is_watched(resume.get(key)):
+                self.finished = key  # capítulo visto del todo: toca el siguiente
             self.active = None
             return
         try:
@@ -90,6 +94,28 @@ class ResumeTracker(object):
         extra = {k: self.active.get(k) for k in ("title", "poster", "fanart", "target") if self.active.get(k)}
         resume.save(self.active["key"], self.pos, self.total, extra)
         self.last_save = time.time()
+
+
+def play_next(key):
+    """Al terminar un capítulo: elige fuente para el siguiente, o avisa si la serie ha acabado."""
+    from resources.lib import catalog_tmdb as tmdb
+    from resources.lib.navigator import url
+    try:
+        _, tv_id, s, e = key.split(":")
+        s, e = int(s), int(e)
+        show = tmdb.details("tv", tv_id)
+    except Exception as exc:
+        kodiutil.log("Siguiente capítulo: %s" % exc)
+        return
+    counts = {int(x.get("season_number") or 0): int(x.get("episode_count") or 0) for x in show.get("seasons") or []}
+    if e + 1 <= counts.get(s, 0):
+        nxt = (s, e + 1)
+    elif counts.get(s + 1, 0) > 0:
+        nxt = (s + 1, 1)
+    else:
+        kodiutil.notify("Serie finalizada: %s" % tmdb.title_of(show), ms=6000)
+        return
+    xbmc.executebuiltin("RunPlugin(%s)" % url(action="pick", kind="tv", id=tv_id, season=nxt[0], episode=nxt[1]))
 
 
 def hide_parent_folder():
@@ -151,6 +177,9 @@ def main():
             tracker.tick(playing, current)
         except Exception as exc:
             kodiutil.log("Reanudación: error %s" % exc)
+        if tracker.finished:
+            key, tracker.finished = tracker.finished, None
+            threading.Thread(target=play_next, args=(key,), daemon=True).start()
         if marker in current:
             playing_tg, idle_since = True, None
         elif playing_tg:

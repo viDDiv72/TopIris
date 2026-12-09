@@ -1,5 +1,12 @@
 # Cambios de Iris
 
+## 1.2.3~beta1
+- Ajustes: solo quedan Telegram (conectar y desconectar) y Reproducción.
+- Vistas fijas: menú principal, temporadas y Buscar en «Lista ampliada»; películas, estrenos, series y búsquedas en «Lista»; episodios en «Muro de información».
+- Quitado «Seguir viendo» del menú principal (la opción sigue en la ficha de cada título).
+- Búsqueda sobre los títulos de la caché de GitHub: sin TMDB y sin contador de enlaces; solo pone «Buscando...».
+- Al terminar un capítulo, Iris muestra el menú de fuentes del siguiente; al acabar la serie avisa «Serie finalizada».
+
 ## 1.2.2
 Versión estable con lo probado en `1.2.2~beta1`:
 - Al abrir Iris se comprueba si GitHub tiene listas nuevas; con Kodi encendido, el servicio también lo mira cada 30 minutos.

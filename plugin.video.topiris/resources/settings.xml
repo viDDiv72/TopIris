@@ -1,42 +1,11 @@
-<?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<settings>
-    <category label="Fuentes">
-        <setting type="lsep" label="Torrents (se reproducen con Elementum)"/>
-        <setting id="torrentio_on" type="bool" label="Usar Torrentio" default="true"/>
-        <setting id="torrentio_url" type="text" label="Configuración de Torrentio" default="https://torrentio.strem.fun/providers=mejortorrent,wolfmax4k|language=spanish" visible="eq(-1,true)"/>
-        <setting id="peerflix_on" type="bool" label="Usar Peerflix" default="true"/>
-        <setting id="peerflix_url" type="text" label="Configuración de Peerflix" default="https://addon.peerflix.mov/language=es|qualityfilter=threed,vhs,screener,unknown|sort=seed-desc" visible="eq(-1,true)"/>
-        <setting id="min_peers" type="slider" label="Peers mínimos para mostrar una fuente" default="1" range="1,1,50" option="int"/>
-        <setting id="per_quality" type="slider" label="Enlaces por fuente y calidad (los que más peers tienen)" default="2" range="1,1,10" option="int"/>
-        <setting type="lsep" label="Calidades que se muestran (nunca por debajo de 720p)"/>
-        <setting id="q_4k" type="bool" label="4K / 2160p" default="true"/>
-        <setting id="q_1080" type="bool" label="1080p" default="true"/>
-        <setting id="q_720" type="bool" label="720p" default="true"/>
-        <setting type="lsep" label="Telegram"/>
-        <setting id="tg_on" type="bool" label="Buscar también en Telegram" default="true"/>
-        <setting id="only_with_links" type="bool" label="Mostrar solo títulos con enlaces (Torrentio, Peerflix o Telegram)" default="true"/>
-    </category>
+<?xml version="1.0" encoding="utf-8"?>
+<settings version="1">
     <category label="Telegram">
         <setting type="action" label="[COLOR deepskyblue]Conectar Telegram[/COLOR]" action="RunPlugin(plugin://plugin.video.topiris/?action=tg_login)" option="close"/>
         <setting type="action" label="Desconectar Telegram" action="RunPlugin(plugin://plugin.video.topiris/?action=tg_logout)" option="close"/>
-        <setting type="action" label="Ver estado de Telegram" action="RunPlugin(plugin://plugin.video.topiris/?action=tg_status)"/>
-        <setting type="lsep" label="Avanzado (déjalo vacío para usar los valores por defecto)"/>
-        <setting id="tg_api_id" type="text" label="API ID de Telegram" default=""/>
-        <setting id="tg_api_hash" type="text" label="API hash de Telegram" default="" option="hidden"/>
     </category>
     <category label="Reproducción">
         <setting id="resume_mode" type="enum" label="Al volver a abrir algo que dejaste a medias" values="Preguntar si continuar|Continuar siempre donde lo dejé|Empezar siempre desde el principio" default="0"/>
         <setting type="action" label="Borrar todos los puntos de reanudación" action="RunPlugin(plugin://plugin.video.topiris/?action=clear_progress)"/>
-    </category>
-    <category label="Vista">
-        <setting id="view_mode" type="enum" label="Vista de películas y series (skin Estuary)" values="La que elija Kodi|Pósters|Póster con sinopsis|Muro de pósters|Lista" default="2"/>
-    </category>
-    <category label="TMDB y extras">
-        <setting id="tmdb_key" type="text" label="Clave API de TMDB (vacío = la de serie)" default=""/>
-        <setting type="action" label="Borrar caché de TMDB" action="RunPlugin(plugin://plugin.video.topiris/?action=clear_cache)"/>
-        <setting type="action" label="Borrar historial de búsquedas" action="RunPlugin(plugin://plugin.video.topiris/?action=clear_history)"/>
-        <setting type="lsep" label="TMDb Helper"/>
-        <setting type="action" label="[COLOR orange]Instalar TMDb Helper[/COLOR]" action="RunPlugin(plugin://plugin.video.topiris/?action=install_helper)" option="close"/>
-        <setting type="action" label="Instalar reproductor Iris para TMDb Helper" action="RunPlugin(plugin://plugin.video.topiris/?action=install_player)"/>
     </category>
 </settings>
