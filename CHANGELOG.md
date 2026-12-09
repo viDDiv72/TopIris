@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta21
+- Dentro de un año (películas y series) pasa a Lista ampliada. Por año y Por género siguen en Muro de iconos.
+
 ## 1.2.3~beta20
 - Nuevo icono principal de Iris (perro con bobina de cine) en el add-on y en los dos repositorios. Repositorios a 1.0.3.
 

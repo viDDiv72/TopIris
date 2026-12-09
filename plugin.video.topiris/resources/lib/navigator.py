@@ -326,7 +326,7 @@ def show_filtered():
         add_title(row, favs)
     if page < pages:
         add_next(url(page=page + 1, **base))
-    finish("files", view=VIEW_ICON_WALL if by == "year" else VIEW_BIG_LIST, title=title)  # año: muro; género: lista ampliada
+    finish("files", view=VIEW_BIG_LIST, title=title)  # dentro de año o género: lista ampliada
 
 
 def _page_link(label, target, plot):
