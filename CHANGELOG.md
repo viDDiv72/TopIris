@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta7
+- Quitada la opción «Añadir a Favoritos de Kodi» del menú de mantener pulsado: queda la de Kodi «Añadir a favoritos».
+
 ## 1.2.3~beta6
 - «« Anterior» va arriba de la lista y «Siguiente »» al final, en todas las listas paginadas.
 

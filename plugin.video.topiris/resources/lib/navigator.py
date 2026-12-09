@@ -167,14 +167,6 @@ def _art(row):
     return art
 
 
-def _fav_context(title, target, thumb, fav_paths):
-    if kodi_favs.is_favourite(target, fav_paths):
-        label = "Ya en Favoritos de Kodi (gestionar)"
-    else:
-        label = "[COLOR gold]Añadir a Favoritos de Kodi[/COLOR]"
-    return (label, "RunPlugin(%s)" % url(action="fav", title=title, target=target, thumb=thumb))
-
-
 def add_title(row, fav_paths):
     kind = row.get("media_type")
     title = tmdb.title_of(row)
@@ -188,9 +180,7 @@ def add_title(row, fav_paths):
     if kind == "movie":
         meta["progress"] = resume.get(resume.key_for("movie", row.get("id")))
     _info(li, meta)
-    fav_target = url(action="movie" if kind == "movie" else "show", id=row.get("id"), fav=1)
     li.addContextMenuItems([
-        _fav_context(label, fav_target, art.get("poster", ""), fav_paths),
         ("Sinopsis completa", "RunPlugin(%s)" % url(action="info", kind=kind, id=row.get("id"))),
     ])
     xbmcplugin.addDirectoryItem(Ctx.handle, target, li, True)
