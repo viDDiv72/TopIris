@@ -53,10 +53,13 @@ def add_dir(label, target, icon=None, folder=True, plot="", context=None):
 
 # Vistas fijas de Estuary (no se pueden cambiar desde Ajustes):
 #   50 = Lista · 55 = Lista ampliada · 54 = Muro de información
-VIEW_LIST, VIEW_BIG_LIST, VIEW_INFO_WALL = 50, 55, 54
+VIEW_LIST, VIEW_BIG_LIST, VIEW_INFO_WALL, VIEW_ICON_WALL = 50, 55, 54, 52
+CAT_TITLE = {"movies": "Películas", "estrenos": "Estrenos", "series": "Series"}
 
 
-def finish(content="", cache=False, view=None):
+def finish(content="", cache=False, view=None, title=None):
+    if title:
+        xbmcplugin.setPluginCategory(Ctx.handle, title)  # texto de arriba a la izquierda
     if content:
         xbmcplugin.setContent(Ctx.handle, content)
     xbmcplugin.endOfDirectory(Ctx.handle, succeeded=True, cacheToDisc=cache)
@@ -227,7 +230,7 @@ def show_catalog():
     if not rows:
         fallback = CATALOG_FALLBACK.get(name, "movie_popular")
         _list_titles(lambda n: tmdb.listing(fallback, n), page, lambda n: url(action="list", name=fallback, page=n))
-        return finish(content, view=VIEW_LIST)
+        return finish(content, view=VIEW_LIST, title=CAT_TITLE.get(name))
     start = (page - 1) * PER_PAGE
     favs = kodi_favs.known_paths()
     pages = (len(rows) + PER_PAGE - 1) // PER_PAGE
@@ -239,7 +242,7 @@ def show_catalog():
         add_next(url(action="cat", name=name, page=page + 1))
     # En la última página no hay «Siguiente»: todo sale de GitHub ya comprobado, Kodi no
     # se pone a comprobar títulos en el momento (eso era lo que lo dejaba «pensando»).
-    finish(content, view=VIEW_LIST)
+    finish(content, view=VIEW_LIST, title=CAT_TITLE.get(name))
 
 
 def _row_year(row):
@@ -258,7 +261,7 @@ def catalog_menu():
     add_dir("[B]Todas[/B]", url(action="cat", name=name), icon)
     add_dir("[B]Por año[/B]", url(action="byyear", name=name), icon)
     add_dir("[B]Por género[/B]", url(action="bygenre", name=name), kodiutil.media("genres"))
-    finish(view=VIEW_LIST)
+    finish(view=VIEW_LIST, title=CAT_TITLE.get(name))
 
 
 def byyear_menu():
@@ -271,7 +274,7 @@ def byyear_menu():
     icon = kodiutil.media("series" if name == "series" else "movies")
     for y in sorted(years, reverse=True):
         add_dir("%d (%d)" % (y, years[y]), url(action="filt", name=name, by="year", val=y), icon)
-    finish(view=VIEW_LIST)
+    finish(view=VIEW_BIG_LIST, title="Por año")
 
 
 def bygenre_menu():
@@ -285,7 +288,7 @@ def bygenre_menu():
     for g in sorted(counts, key=lambda g: names[g]):
         add_dir("%s (%d)" % (names[g], counts[g]), url(action="filt", name=name, by="genre", val=g),
                 kodiutil.media("genres"))
-    finish(view=VIEW_LIST)
+    finish(view=VIEW_BIG_LIST, title="Por género")
 
 
 def show_filtered():
@@ -293,12 +296,14 @@ def show_filtered():
     rows = catalog.load(name) or []
     if by == "year":
         sel = [r for r in rows if str(_row_year(r)) == val]
+        title = "Por año · %s" % val
     else:
         try:
             gid = int(val)
         except ValueError:
             gid = -1
         sel = [r for r in rows if gid in (r.get("genre_ids") or [])]
+        title = "Por género · %s" % _genre_names(_kind_of(name)).get(gid, "")
     pages = max(1, (len(sel) + PER_PAGE - 1) // PER_PAGE)
     start = (page - 1) * PER_PAGE
     base = dict(action="filt", name=name, by=by, val=val)
@@ -309,7 +314,7 @@ def show_filtered():
         add_title(row, favs)
     if page < pages:
         add_next(url(page=page + 1, **base))
-    finish("tvshows" if name == "series" else "movies", view=VIEW_LIST)
+    finish("tvshows" if name == "series" else "movies", view=VIEW_ICON_WALL, title=title)
 
 
 def _page_link(label, target, plot):
