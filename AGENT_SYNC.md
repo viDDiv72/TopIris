@@ -106,6 +106,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **Canal Estable sin beta** (Claude, 09/12/2026, pedido por el usuario): el repositorio público ya no lista `repository.topiris.beta`; el canal Beta sigue en `/beta/` solo para este PC. Se borró la release «Iris 1.2.2-beta1» (y su etiqueta) y el zip del repositorio Beta de la release 1.2.2. Archivos: `tools/build_repo.py` (`--sin-beta`), `.github/workflows/ci.yml`.
 - **1.2.2 publicada** (Codex, 08/12/2026, pedida por el usuario): promoción sin
   cambios funcionales de `1.2.2~beta1` a estable para que actualicen los Kodi del
   canal Estable. Archivos: `plugin.video.topiris/addon.xml`, `CHANGELOG.md` y

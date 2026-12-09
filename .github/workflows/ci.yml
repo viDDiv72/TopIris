@@ -56,14 +56,14 @@ jobs:
           BETA: ${{ steps.ver.outputs.beta }}
         run: |
           if [ "$BETA" = "false" ]; then
-            python tools/build_repo.py --out dist
+            python tools/build_repo.py --out dist --sin-beta
           else
             # Última versión publicada: la etiqueta vX.Y.Z más alta (sin -beta)
             stable=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -v -- '-beta' | sort -V | tail -n1)
             if [ -z "$stable" ]; then echo "::error::No hay ninguna versión publicada todavía"; exit 1; fi
             echo "Estable: $stable"
             git worktree add /tmp/estable "$stable"
-            python tools/build_repo.py --out dist --plugin-root /tmp/estable
+            python tools/build_repo.py --out dist --plugin-root /tmp/estable --sin-beta
           fi
       - name: Canal Beta (dist/beta/)
         run: python tools/build_repo.py --out dist/beta
@@ -114,7 +114,8 @@ jobs:
           name="${TAG#v}"
           mkdir assets
           cp "out/plugin.video.topiris/plugin.video.topiris-$VERSION.zip" "assets/plugin.video.topiris-$name.zip"
-          cp out/repository.topiris-*.zip out/repository.topiris.beta-*.zip assets/
+          cp out/repository.topiris-*.zip assets/
+          if [ "$BETA" = "true" ]; then cp out/repository.topiris.beta-*.zip assets/; fi
           if [ "$BETA" = "true" ]; then
             gh release create "$TAG" assets/* --title "Iris $name" --notes-file notes.md \
               --target "$GITHUB_SHA" --prerelease

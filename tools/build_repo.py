@@ -77,8 +77,8 @@ def addon_xml_text(src):
     return text.strip()
 
 
-def build(out, plugin_root):
-    sources = [os.path.join(plugin_root, PLUGIN)] + [os.path.join(ROOT, r) for r in REPOS]
+def build(out, plugin_root, repos=tuple(REPOS)):
+    sources = [os.path.join(plugin_root, PLUGIN)] + [os.path.join(ROOT, r) for r in repos]
     infos = []
     for src in sources:
         check(src)
@@ -93,7 +93,7 @@ def build(out, plugin_root):
         for asset in ("iris_logo.png", "iris_fanart.jpg"):
             if os.path.exists(os.path.join(src, asset)):
                 shutil.copy2(os.path.join(src, asset), os.path.join(out, addon_id, asset))
-        if addon_id in REPOS:
+        if addon_id in repos:
             shutil.copy2(zip_path, os.path.join(out, os.path.basename(zip_path)))
             links.append(os.path.basename(zip_path))
         print("ZIP %s %s" % (addon_id, version))
@@ -122,13 +122,15 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--out", default=os.path.join(ROOT, "dist"))
     ap.add_argument("--plugin-root", default=ROOT)
+    ap.add_argument("--sin-beta", action="store_true", help="el canal Estable no lista el repositorio Beta")
     args = ap.parse_args()
     if args.check:
         for src in [os.path.join(ROOT, PLUGIN)] + [os.path.join(ROOT, r) for r in REPOS]:
             check(src)
             print("OK  %s %s" % read_addon(src))
         return
-    build(os.path.abspath(args.out), os.path.abspath(args.plugin_root))
+    repos = [r for r in REPOS if not (args.sin_beta and r.endswith(".beta"))]
+    build(os.path.abspath(args.out), os.path.abspath(args.plugin_root), repos)
 
 
 if __name__ == "__main__":
