@@ -207,6 +207,7 @@ def add_titles(rows, page, total, next_target):
 # =============================================================== menús
 def main_menu():
     try:
+        from . import catalog
         catalog.check_updates()  # ¿GitHub tiene listas nuevas? (archivo pequeño, máx. 1 vez/min)
     except Exception as exc:
         kodiutil.log("Catálogo: %s" % exc)
@@ -477,14 +478,14 @@ def search_results():
     shows = _catalog_matches("tv", text)
     if not movies and not shows:
         add_dir("No hay resultados para «%s»" % text, url(action="search_menu"), kodiutil.media("search"))
-        return finish(cache=False, view=VIEW_LIST)
+        return finish("files", cache=False, view=VIEW_BIG_LIST)
     if movies:
         add_dir("[B]Películas[/B] con «%s»" % text, url(action="search", kind="movie", q=text),
                 kodiutil.media("movies"))
     if shows:
         add_dir("[B]Series[/B] con «%s»" % text, url(action="search", kind="tv", q=text),
                 kodiutil.media("series"))
-    finish(cache=False, view=VIEW_LIST)
+    finish("files", cache=False, view=VIEW_BIG_LIST)
 
 
 def search_kind():

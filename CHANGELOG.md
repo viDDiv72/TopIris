@@ -1,5 +1,9 @@
 # Cambios de Iris
 
+## 1.2.3~beta2
+- Corregido: el menú principal no comprobaba las listas nuevas de GitHub (faltaba un import).
+- Búsqueda de títulos y menú de Películas o Series en «Lista ampliada» (en «Lista» Kodi lo mostraba como muro).
+
 ## 1.2.3~beta1
 - Ajustes: solo quedan Telegram (conectar y desconectar) y Reproducción.
 - Vistas fijas: menú principal, temporadas y Buscar en «Lista ampliada»; películas, estrenos, series y búsquedas en «Lista»; episodios en «Muro de información».
