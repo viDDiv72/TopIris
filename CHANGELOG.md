@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.3~beta18
+- Imagen de terror: películas (género Terror) y series (género Misterio).
+
 ## 1.2.3~beta17
 - Imágenes propias para las carpetas Por año y Por género de Películas y Series.
 

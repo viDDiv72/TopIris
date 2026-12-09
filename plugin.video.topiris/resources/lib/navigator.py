@@ -278,10 +278,15 @@ def byyear_menu():
     finish(view=VIEW_BIG_LIST, title="Por año")
 
 
-def _genre_icon(gid):
-    """Imagen propia del género (resources/media/genres/<id TMDB>.png); si no hay, la genérica."""
-    own = kodiutil.media("genres/%d" % gid)
-    return own if os.path.exists(own) else kodiutil.media("genres")
+def _genre_icon(gid, kind="movie"):
+    """Imagen propia del género (resources/media/genres/<id TMDB>.png); si no hay, la genérica.
+    En series se mira antes genres/tv_<id>.png (p. ej. Misterio en series usa la de terror)."""
+    candidates = (["tv_%d" % gid] if kind == "tv" else []) + ["%d" % gid]
+    for name in candidates:
+        own = kodiutil.media("genres/" + name)
+        if os.path.exists(own):
+            return own
+    return kodiutil.media("genres")
 
 
 def bygenre_menu():
@@ -294,7 +299,7 @@ def bygenre_menu():
                 counts[g] = counts.get(g, 0) + 1
     for g in sorted(counts, key=lambda g: names[g]):
         add_dir("%s (%d)" % (names[g], counts[g]), url(action="filt", name=name, by="genre", val=g),
-                _genre_icon(g))
+                _genre_icon(g, _kind_of(name)))
     finish("files", view=VIEW_ICON_WALL, title="Por género")  # Muro de iconos: mismo motivo que en la lista de género
 
 
