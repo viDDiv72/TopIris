@@ -63,8 +63,13 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
+**Estado a 11/12/2026 (lo deja Claude):**
+- **Estable:** Iris **1.2.5** (release `v1.2.5`, publicada). Repositorio estable en 1.0.3.
+- **Última beta:** 1.2.5~beta4 (ya incluida en la 1.2.5). La siguiente beta será **1.2.6~beta1**.
+- **Sin trabajo en curso.** Pendiente de comprobar en Kodi por el usuario: encabezado «Series · Nombre» y «Películas · valor» (beta22); «Por año» de películas en Muro de iconos.
+- **En pausa:** búsqueda de series turcas con el motor de Alfa (laboratorio en la carpeta temporal, no es parte del add-on). Alldebrid: sin decidir.
+- **Icono `repository.topiris` y `repository.topiris.beta`:** en 1.0.3, con el icono nuevo.
 - **1.2.5~beta2** (Claude, 11/12/2026, aprobado por el usuario; confirmado de nuevo en el chat el 11/12): todas las secciones de Películas, Series y Estrenos pasan a Lista ampliada fija (`VIEW_BIG_LIST`), incluidos los submenús «Por año» y «Por género» y las listas de género, búsqueda, listas en vivo y «Seguir viendo». Los episodios no cambian (muro de información). Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Probado en Kodi local:** archivos de beta2 copiados al add-on de este PC, `navigator.py` ya usa `VIEW_BIG_LIST` en todas las secciones en alcance y los episodios siguen en `VIEW_INFO_WALL`. Commit y push a main hechos. Cerrado.
-- **1.2.5** publicada como estable (Claude, 11/12/2026, pedido por el usuario): incluye las betas 1.2.5~beta1 a beta4. «Todas» en Películas y Series en Lista, confirmado en Kodi por el usuario. Archivos: `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`.
 - **1.2.5~beta4** (Claude, 11/12/2026, pedido por el usuario): «Todas» en Películas y en Series pasa a Lista (`VIEW_LIST`). Estrenos y el resto de vistas no cambian. Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Pendiente: probar en Kodi local.**
 - **1.2.5~beta3** (Claude, 11/12/2026, aprobado por el usuario): «Por año» y «Por género» pasan a Muro de iconos (`VIEW_ICON_WALL`) en Películas y Series. El resto de vistas no cambia: Lista ampliada en catálogos, géneros, búsqueda, listas en vivo y «Seguir viendo»; Muro de información en episodios. Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. Commit y push hechos (fbc7bec). **Pendiente: probar en Kodi local** (comprobar Por año y Por género en muro de iconos en Películas y Series).
 
@@ -108,6 +113,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 ---
 
 ## 6. Historial (lo último arriba)
+
+- **1.2.5** publicada como estable (Claude, 11/12/2026, pedido por el usuario): incluye las betas 1.2.5~beta1 a beta4. «Todas» en Películas y Series en Lista, confirmado en Kodi por el usuario. Archivos: `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`.
 
 - **1.2.5~beta1** (Claude, 11/12/2026, aprobado por el usuario): nuevo icono principal de Iris en Kodi (`iris_logo2.png`). Solo cambia el icono del addon; fanart e imágenes internas intocados. **Probado en Kodi local:** la versión 1.2.5~beta1 se instaló correctamente y se verificó visualmente el nuevo icono (perro con bobina). Se comprobó por logs y JSON-RPC (puerto 9090 TCP). Todo OK. Archivos: `iris_logo2.png`, `addon.xml`, `kodiutil.py`, `build_repo.py`, `CHANGELOG.md`.
 - **Prueba de paginación en Kodi real** (Claude, 09/12/2026, 1.2.3~beta6): Películas, Estrenos y Series: «Siguiente» abre la página 2, «« Anterior» vuelve a la 1 y el botón atrás vuelve a la página anterior. No se cambió código.
