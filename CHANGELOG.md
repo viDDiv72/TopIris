@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.5~beta4
+- «Todas» en Películas y en Series pasa a Lista (`VIEW_LIST`). Estrenos y el resto de vistas no cambian.
+
 ## 1.2.5~beta3
 - «Por año» y «Por género» pasan a Muro de iconos (`VIEW_ICON_WALL`) en Películas y Series. El resto de vistas no cambia: Lista ampliada en catálogos, géneros, búsqueda, listas en vivo y «Seguir viendo»; Muro de información en episodios.
 

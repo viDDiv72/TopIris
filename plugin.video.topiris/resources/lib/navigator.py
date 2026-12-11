@@ -231,7 +231,7 @@ def show_catalog():
     if not rows:
         fallback = CATALOG_FALLBACK.get(name, "movie_popular")
         _list_titles(lambda n: tmdb.listing(fallback, n), page, lambda n: url(action="list", name=fallback, page=n))
-        return finish(content, view=VIEW_BIG_LIST, title=CAT_TITLE.get(name))
+        return finish(content, view=VIEW_LIST if name in ("movies", "series") else VIEW_BIG_LIST, title=CAT_TITLE.get(name))
     start = (page - 1) * PER_PAGE
     favs = kodi_favs.known_paths()
     pages = (len(rows) + PER_PAGE - 1) // PER_PAGE
@@ -243,7 +243,7 @@ def show_catalog():
         add_next(url(action="cat", name=name, page=page + 1))
     # En la última página no hay «Siguiente»: todo sale de GitHub ya comprobado, Kodi no
     # se pone a comprobar títulos en el momento (eso era lo que lo dejaba «pensando»).
-    finish(content, view=VIEW_BIG_LIST, title=CAT_TITLE.get(name))
+    finish(content, view=VIEW_LIST if name in ("movies", "series") else VIEW_BIG_LIST, title=CAT_TITLE.get(name))
 
 
 def _row_year(row):
