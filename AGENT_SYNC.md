@@ -63,7 +63,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
-- **1.2.5~beta2** (Claude, 11/12/2026, aprobado por el usuario): todas las secciones de Películas, Series y Estrenos pasan a Lista ampliada fija (`VIEW_BIG_LIST`), incluidos los submenús «Por año» y «Por género» y las listas de género, búsqueda, listas en vivo y «Seguir viendo». Los episodios no cambian (muro de información). Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. Pendiente: probar en el Kodi de este PC.
+- **1.2.5~beta2** (Claude, 11/12/2026, aprobado por el usuario): todas las secciones de Películas, Series y Estrenos pasan a Lista ampliada fija (`VIEW_BIG_LIST`), incluidos los submenús «Por año» y «Por género» y las listas de género, búsqueda, listas en vivo y «Seguir viendo». Los episodios no cambian (muro de información). Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Probado en Kodi local:** archivos de beta2 copiados al add-on de este PC, `navigator.py` ya usa `VIEW_BIG_LIST` en todas las secciones en alcance y los episodios siguen en `VIEW_INFO_WALL`. Commit y push a main hechos. Cerrado.
 
 ---
 
