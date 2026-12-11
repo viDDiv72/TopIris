@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <settings>
     <category label="Telegram">
+        <setting id="tg_connected" type="bool" label="" default="false" visible="false"/>
         <setting id="tg_status" type="text" label="Estado de Telegram" default="Desconectado" enable="false"/>
-        <setting type="action" label="[COLOR deepskyblue]Conectar Telegram[/COLOR]" action="RunPlugin(plugin://plugin.video.topiris/?action=tg_login)" option="close"/>
-        <setting type="action" label="Desconectar Telegram" action="RunPlugin(plugin://plugin.video.topiris/?action=tg_logout)" option="close"/>
+        <setting type="action" label="[COLOR deepskyblue]Conectar Telegram[/COLOR]" action="RunPlugin(plugin://plugin.video.topiris/?action=tg_login)" option="close" visible="eq(-2,false)"/>
+        <setting type="action" label="Desconectar Telegram" action="RunPlugin(plugin://plugin.video.topiris/?action=tg_logout)" option="close" visible="eq(-3,true)"/>
     </category>
     <category label="Reproducción">
         <setting id="resume_mode" type="enum" label="Al volver a abrir algo que dejaste a medias" values="Preguntar si continuar|Continuar siempre donde lo dejé|Empezar siempre desde el principio" default="0"/>

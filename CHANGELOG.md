@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.6~beta3
+- Ajustes → Telegram: «Conectar Telegram» solo aparece si no hay conexión; «Desconectar Telegram» solo aparece cuando está conectado.
+
 ## 1.2.6~beta2
 - Ajustes → Telegram: nueva línea «Estado de Telegram» que muestra «Telegram activado», «Sesión guardada, sin conectar», «Conectando...» o el error. Se actualiza sola mientras el servicio está activo.
 

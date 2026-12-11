@@ -153,6 +153,8 @@ def update_tg_status(last):
     if text != last:
         try:
             kodiutil.addon().setSetting("tg_status", text)
+            # Ajuste oculto que decide qué botones se ven (conectar / desconectar)
+            kodiutil.addon().setSetting("tg_connected", "true" if ENGINE.ready() else "false")
         except Exception as exc:
             kodiutil.log("Telegram: no se pudo escribir el estado: %s" % exc)
         return text
