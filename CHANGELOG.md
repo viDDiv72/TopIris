@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.5~beta2
+- Todas las secciones de Películas, Series y Estrenos pasan a Lista ampliada fija (`VIEW_BIG_LIST`): listas de catálogo, «Por año», «Por género», géneros, búsqueda, listas en vivo y «Seguir viendo». Los episodios no cambian (muro de información).
+
 ## 1.2.5~beta1
 - Nuevo icono principal de Iris en Kodi (`iris_logo2.png`). El fanart y las imágenes internas no cambian.
 

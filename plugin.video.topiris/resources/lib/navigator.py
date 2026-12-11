@@ -231,7 +231,7 @@ def show_catalog():
     if not rows:
         fallback = CATALOG_FALLBACK.get(name, "movie_popular")
         _list_titles(lambda n: tmdb.listing(fallback, n), page, lambda n: url(action="list", name=fallback, page=n))
-        return finish(content, view=VIEW_LIST, title=CAT_TITLE.get(name))
+        return finish(content, view=VIEW_BIG_LIST, title=CAT_TITLE.get(name))
     start = (page - 1) * PER_PAGE
     favs = kodi_favs.known_paths()
     pages = (len(rows) + PER_PAGE - 1) // PER_PAGE
@@ -243,7 +243,7 @@ def show_catalog():
         add_next(url(action="cat", name=name, page=page + 1))
     # En la última página no hay «Siguiente»: todo sale de GitHub ya comprobado, Kodi no
     # se pone a comprobar títulos en el momento (eso era lo que lo dejaba «pensando»).
-    finish(content, view=VIEW_LIST, title=CAT_TITLE.get(name))
+    finish(content, view=VIEW_BIG_LIST, title=CAT_TITLE.get(name))
 
 
 def _row_year(row):
@@ -262,7 +262,7 @@ def catalog_menu():
     add_dir("[B]Todas[/B]", url(action="cat", name=name), kodiutil.media(kind))
     add_dir("[B]Por año[/B]", url(action="byyear", name=name), kodiutil.media(kind + "_year"))
     add_dir("[B]Por género[/B]", url(action="bygenre", name=name), kodiutil.media(kind + "_genre"))
-    finish(view=VIEW_LIST, title=CAT_TITLE.get(name))
+    finish(view=VIEW_BIG_LIST, title=CAT_TITLE.get(name))
 
 
 def byyear_menu():
@@ -275,7 +275,7 @@ def byyear_menu():
     icon = kodiutil.media("series" if name == "series" else "movies")
     for y in sorted(years, reverse=True):
         add_dir("%d (%d)" % (y, years[y]), url(action="filt", name=name, by="year", val=y), icon)
-    finish("files", view=VIEW_ICON_WALL, title="Por año")  # Muro de iconos: mismo motivo que en la lista de género
+    finish("files", view=VIEW_BIG_LIST, title="Por año")  # Lista ampliada: misma razón que en la lista de género
 
 
 def _genre_icon(gid, kind="movie"):
@@ -300,7 +300,7 @@ def bygenre_menu():
     for g in sorted(counts, key=lambda g: names[g]):
         add_dir("%s (%d)" % (names[g], counts[g]), url(action="filt", name=name, by="genre", val=g),
                 _genre_icon(g, _kind_of(name)))
-    finish("files", view=VIEW_ICON_WALL, title="Por género")  # Muro de iconos: mismo motivo que en la lista de género
+    finish("files", view=VIEW_BIG_LIST, title="Por género")  # Lista ampliada: mismo motivo que en la lista de género
 
 
 def show_filtered():
@@ -354,7 +354,7 @@ def menu_movies():
     add_dir("Tendencias de la semana", url(action="list", name="trending_movie"), kodiutil.media("trending"))
     add_dir("Géneros", url(action="genres", kind="movie"), kodiutil.media("genres"))
     add_dir("Buscar película", url(action="new_search", kind="movie"), kodiutil.media("search"), folder=False)
-    finish(view=VIEW_LIST)
+    finish(view=VIEW_BIG_LIST)
 
 
 def menu_tv():
@@ -364,7 +364,7 @@ def menu_tv():
     add_dir("Tendencias de la semana", url(action="list", name="trending_tv"), kodiutil.media("trending"))
     add_dir("Géneros", url(action="genres", kind="tv"), kodiutil.media("genres"))
     add_dir("Buscar serie", url(action="new_search", kind="tv"), kodiutil.media("search"), folder=False)
-    finish(view=VIEW_LIST)
+    finish(view=VIEW_BIG_LIST)
 
 
 PER_PAGE = 200      # pósters por página de Iris (solo títulos con enlaces)
@@ -442,20 +442,20 @@ def show_list():
             return [r for r in found if "%s:%s" % (r.get("media_type"), r.get("id")) not in known], pages
     back = url(action="cat", name=skip, page=p_int("last", 1)) if skip else None
     _list_titles(fetch, page, lambda n: url(action="list", name=name, page=n, skip=skip, last=p("last")), first_prev=back)
-    finish("movies" if name.startswith("movie") else "tvshows" if name.startswith("tv") else "movies", view=VIEW_LIST)
+    finish("movies" if name.startswith("movie") else "tvshows" if name.startswith("tv") else "movies", view=VIEW_BIG_LIST)
 
 
 def show_genres():
     kind = p("kind")
     for g in tmdb.genres(kind):
         add_dir(g["name"], url(action="genre", kind=kind, gid=g["id"]), kodiutil.media("genres"))
-    finish(view=VIEW_LIST)
+    finish(view=VIEW_BIG_LIST)
 
 
 def show_genre():
     kind, gid, page = p("kind"), p("gid"), p_int("page", 1)
     _list_titles(lambda n: tmdb.by_genre(kind, gid, n), page, lambda n: url(action="genre", kind=kind, gid=gid, page=n))
-    finish("movies" if kind == "movie" else "tvshows", view=VIEW_LIST)
+    finish("movies" if kind == "movie" else "tvshows", view=VIEW_BIG_LIST)
 
 
 def continue_watching():
@@ -473,7 +473,7 @@ def continue_watching():
                    "progress": row})
         li.addContextMenuItems([("Quitar de Seguir viendo", "RunPlugin(%s)" % url(action="forget_progress", key=row["key"]))])
         xbmcplugin.addDirectoryItem(Ctx.handle, row.get("target") or url(action="noop"), li, True)
-    finish("movies", cache=False, view=VIEW_LIST)
+    finish("movies", cache=False, view=VIEW_BIG_LIST)
 
 
 def _start_point(kind, tmdb_id, season, episode, title, art):
@@ -579,7 +579,7 @@ def search_kind():
         add_title(row, favs)
     if start + PER_PAGE < len(rows):
         add_next(url(action="search", kind=kind, q=text, page=page + 1))
-    finish("movies" if kind == "movie" else "tvshows", view=VIEW_LIST)
+    finish("movies" if kind == "movie" else "tvshows", view=VIEW_BIG_LIST)
 
 
 # =============================================================== series

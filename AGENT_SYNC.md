@@ -63,7 +63,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
-- Ninguno ahora mismo.
+- **1.2.5~beta2** (Claude, 11/12/2026, aprobado por el usuario): todas las secciones de Películas, Series y Estrenos pasan a Lista ampliada fija (`VIEW_BIG_LIST`), incluidos los submenús «Por año» y «Por género» y las listas de género, búsqueda, listas en vivo y «Seguir viendo». Los episodios no cambian (muro de información). Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. Pendiente: probar en el Kodi de este PC.
 
 ---
 
@@ -106,7 +106,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
-- **1.2.5~beta1** (Claude, 11/12/2026, aprobado por el usuario, «sí, solo el icono»): nuevo icono principal de Iris en Kodi (`iris_logo2.png`, PNG 512×512 desde la imagen webp aportada por el usuario). Solo cambia el icono del addon; el fanart y las imágenes internas no se tocan, y los repositorios conservan su icono anterior. Archivos: `plugin.video.topiris/iris_logo2.png`, `plugin.video.topiris/addon.xml`, `plugin.video.topiris/resources/lib/kodiutil.py`, `tools/build_repo.py`, `CHANGELOG.md`. Pendiente: commit/push/publicación solo con visto bueno; probar en el Kodi de este PC.
+- **1.2.5~beta1** (Claude, 11/12/2026, aprobado por el usuario): nuevo icono principal de Iris en Kodi (`iris_logo2.png`). Solo cambia el icono del addon; fanart e imágenes internas intocados. **Probado en Kodi local:** la versión 1.2.5~beta1 se instaló correctamente y se verificó visualmente el nuevo icono (perro con bobina). Se comprobó por logs y JSON-RPC (puerto 9090 TCP). Todo OK. Archivos: `iris_logo2.png`, `addon.xml`, `kodiutil.py`, `build_repo.py`, `CHANGELOG.md`.
 - **Prueba de paginación en Kodi real** (Claude, 09/12/2026, 1.2.3~beta6): Películas, Estrenos y Series: «Siguiente» abre la página 2, «« Anterior» vuelve a la 1 y el botón atrás vuelve a la página anterior. No se cambió código.
 - **1.2.3 publicada como estable** (Claude, 09/12/2026): aprobado por el usuario tras la beta8. Versión del add-on en `addon.xml` pasa de `1.2.3~beta8` a `1.2.3`. El repositorio estable no incluye el repositorio beta.
 - **1.2.3~beta8** (Claude, 09/12/2026): orden de fuentes en la ficha y al elegir capítulo: primero Torrentio, luego Peerflix y al final Telegram; dentro de cada uno, de más calidad a menos y por peers. Antes la calidad mandaba sobre el proveedor.
