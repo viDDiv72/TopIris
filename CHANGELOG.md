@@ -1,5 +1,12 @@
 # Cambios de Iris
 
+## 1.2.5
+Publicada desde las betas 1.2.5~beta1 a beta4:
+- Nuevo icono principal de Iris (perro con bobina).
+- Películas y Series: «Por año» y «Por género» en Muro de iconos; dentro de un año o un género, Lista ampliada.
+- «Todas» en Películas y en Series pasa a Lista. Estrenos y el resto de vistas en Lista ampliada.
+- Las listas de catálogo, géneros, búsqueda, listas en vivo y «Seguir viendo» en Lista ampliada.
+
 ## 1.2.5~beta4
 - «Todas» en Películas y en Series pasa a Lista (`VIEW_LIST`). Estrenos y el resto de vistas no cambian.
 
