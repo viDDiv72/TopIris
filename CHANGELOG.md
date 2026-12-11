@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.5~beta1
+- Nuevo icono principal de Iris en Kodi (`iris_logo2.png`). El fanart y las imágenes internas no cambian.
+
 ## 1.2.4
 Publicada desde las betas 1.2.3~beta5 a 1.2.3~beta22:
 - Botón de ajustes del add-on corregido.

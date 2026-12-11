@@ -69,7 +69,7 @@ def setting_int(key, default=0):
 
 
 def notify(msg, error=False, ms=3500):
-    icon = xbmcgui.NOTIFICATION_ERROR if error else os.path.join(addon_path(), "iris_logo.png")
+    icon = xbmcgui.NOTIFICATION_ERROR if error else os.path.join(addon_path(), "iris_logo2.png")
     xbmcgui.Dialog().notification(NAME, msg, icon, ms)
 
 
