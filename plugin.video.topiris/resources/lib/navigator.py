@@ -275,7 +275,7 @@ def byyear_menu():
     icon = kodiutil.media("series" if name == "series" else "movies")
     for y in sorted(years, reverse=True):
         add_dir("%d (%d)" % (y, years[y]), url(action="filt", name=name, by="year", val=y), icon)
-    finish("files", view=VIEW_BIG_LIST, title="Por año")  # Lista ampliada: misma razón que en la lista de género
+    finish("files", view=VIEW_ICON_WALL, title="Por año")  # Muro de iconos (regla del usuario: solo Por año y Por género)
 
 
 def _genre_icon(gid, kind="movie"):
@@ -300,7 +300,7 @@ def bygenre_menu():
     for g in sorted(counts, key=lambda g: names[g]):
         add_dir("%s (%d)" % (names[g], counts[g]), url(action="filt", name=name, by="genre", val=g),
                 _genre_icon(g, _kind_of(name)))
-    finish("files", view=VIEW_BIG_LIST, title="Por género")  # Lista ampliada: mismo motivo que en la lista de género
+    finish("files", view=VIEW_ICON_WALL, title="Por género")  # Muro de iconos (regla del usuario: solo Por año y Por género)
 
 
 def show_filtered():
