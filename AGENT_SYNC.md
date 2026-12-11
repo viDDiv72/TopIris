@@ -114,6 +114,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **1.2.6~beta1** (Claude, 12/12/2026, aprobado por el usuario): copia de seguridad de la sesión de Telegram (`telegram_backup`) con restauración al arrancar, copia de `resume.json` (`resume_backup.json`) y registro de diagnóstico. Sin claves visibles en Ajustes. Causa observada en la VontarX4: la sesión de Telegram se perdió con la actualización a 1.2.5 (carpeta `telegram/db` recreada a las 23:38, pidió teléfono y código). Archivos: `tg/engine.py`, `resume.py`, `navigator.py` (usa `resume._all()` y `resume._write()`), `addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Pendiente: probar en la VontarX4 y la Mibox.**
 - **1.2.5** publicada como estable (Claude, 11/12/2026, pedido por el usuario): incluye las betas 1.2.5~beta1 a beta4. «Todas» en Películas y Series en Lista, confirmado en Kodi por el usuario. Archivos: `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`.
 
 - **1.2.5~beta1** (Claude, 11/12/2026, aprobado por el usuario): nuevo icono principal de Iris en Kodi (`iris_logo2.png`). Solo cambia el icono del addon; fanart e imágenes internas intocados. **Probado en Kodi local:** la versión 1.2.5~beta1 se instaló correctamente y se verificó visualmente el nuevo icono (perro con bobina). Se comprobó por logs y JSON-RPC (puerto 9090 TCP). Todo OK. Archivos: `iris_logo2.png`, `addon.xml`, `kodiutil.py`, `build_repo.py`, `CHANGELOG.md`.

@@ -36,6 +36,41 @@ class Engine(object):
     def _flag(self):
         return os.path.join(self.session_dir(), "authorized.flag")
 
+    @staticmethod
+    def backup_dir():
+        return os.path.join(kodiutil.profile_path(), "telegram_backup")
+
+    def _save_backup(self):
+        """Copia la sesión (db, files y flag) fuera de la carpeta activa, para restaurarla si desaparece."""
+        try:
+            base, bak = self.session_dir(), self.backup_dir()
+            if not os.path.isfile(self._flag()):
+                return
+            for sub in ("db", "files"):
+                src = os.path.join(base, sub)
+                if os.path.isdir(src):
+                    shutil.copytree(src, os.path.join(bak, sub), dirs_exist_ok=True)
+            shutil.copy2(self._flag(), os.path.join(bak, "authorized.flag"))
+        except (OSError, shutil.Error) as exc:
+            kodiutil.log("Telegram: no se pudo guardar la copia de la sesión: %s" % exc)
+
+    def _restore_if_lost(self):
+        """Si la sesión activa falta y hay copia de seguridad, la devuelve antes de arrancar TDLib."""
+        bak = self.backup_dir()
+        has_backup = os.path.isfile(os.path.join(bak, "authorized.flag"))
+        has_active = os.path.isfile(self._flag()) and os.path.isdir(os.path.join(self.session_dir(), "db"))
+        restored = False
+        if has_backup and not has_active:
+            try:
+                for sub in ("db", "files"):
+                    shutil.copytree(os.path.join(bak, sub), os.path.join(self.session_dir(), sub), dirs_exist_ok=True)
+                shutil.copy2(os.path.join(bak, "authorized.flag"), self._flag())
+                restored = True
+            except (OSError, shutil.Error) as exc:
+                kodiutil.log("Telegram: no se pudo restaurar la copia de la sesión: %s" % exc)
+        kodiutil.log("Telegram: sesión activa=%s, copia de seguridad=%s, restaurada=%s" % (
+            has_active, has_backup, restored))
+
     def remembered(self):
         return os.path.isfile(self._flag())
 
@@ -72,6 +107,7 @@ class Engine(object):
             if self._api is None:
                 self._api = native.load()
             base = self.session_dir()
+            self._restore_if_lost()
             api_id = kodiutil.setting("tg_api_id", DEFAULT_API_ID).strip() or DEFAULT_API_ID
             api_hash = kodiutil.setting("tg_api_hash", DEFAULT_API_HASH).strip() or DEFAULT_API_HASH
             client = TdClient(self._api, os.path.join(base, "db"), os.path.join(base, "files"), api_id, api_hash)
@@ -82,6 +118,7 @@ class Engine(object):
                 self.phase = "running"
             if client.state == "ready":
                 self._mark(True)
+                self._save_backup()
         except Exception as exc:
             kodiutil.log("Telegram no arrancó: %s" % exc)
             self.phase, self.error = "error", str(exc)
@@ -104,6 +141,7 @@ class Engine(object):
             self.phase = "off"
         if client:
             client.stop()
+            self._save_backup()
 
     # ------------------------------------------------------------------ login
     def _need(self):
@@ -164,6 +202,7 @@ class Engine(object):
             if not any(os.path.exists(os.path.join(base, s)) for s in ("db", "files")):
                 break
             time.sleep(0.25)
+        shutil.rmtree(self.backup_dir(), ignore_errors=True)  # desconectar borra también la copia
         return True
 
     # ------------------------------------------------------------------ búsqueda

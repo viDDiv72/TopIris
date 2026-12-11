@@ -20,9 +20,21 @@ def key_for(kind, tmdb_id, season=None, episode=None):
     return "movie:%s" % tmdb_id
 
 
+BACKUP = "resume_backup.json"
+
+
 def _all():
     data = kodiutil.read_json(STORE, {})
-    return data if isinstance(data, dict) else {}
+    if isinstance(data, dict) and data:
+        return data
+    # Si resume.json falta o está vacío, se usa la copia de seguridad (se guarda en cada cambio).
+    backup = kodiutil.read_json(BACKUP, {})
+    return backup if isinstance(backup, dict) else {}
+
+
+def _write(data):
+    kodiutil.write_json(STORE, data)
+    kodiutil.write_json(BACKUP, data)
 
 
 def get(key):
@@ -39,7 +51,7 @@ def save(key, pos, total, extra=None):
     elif pos >= MIN_SECONDS:
         entry["watched"] = False
     data[key] = entry
-    kodiutil.write_json(STORE, data)
+    _write(data)
     return entry
 
 
@@ -51,7 +63,7 @@ def mark(key, watched, extra=None):
     entry.update({"watched": bool(watched), "pos": 0.0, "ts": time.time()})
     entry.setdefault("total", 0.0)
     data[key] = entry
-    kodiutil.write_json(STORE, data)
+    _write(data)
 
 
 def is_watched(entry):
@@ -62,7 +74,7 @@ def forget(key):
     data = _all()
     if key in data:
         data.pop(key)
-        kodiutil.write_json(STORE, data)
+        _write(data)
 
 
 def in_progress():

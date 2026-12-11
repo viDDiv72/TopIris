@@ -1,5 +1,10 @@
 # Cambios de Iris
 
+## 1.2.6~beta1
+- Telegram: copia de seguridad de la sesión (`telegram_backup`). Si la sesión desaparece, se restaura al arrancar sin pedir teléfono ni código. Desconectar borra también la copia.
+- Series y películas a medias: copia de seguridad de los puntos de reanudación (`resume_backup.json`). Si `resume.json` falta o está vacío, se usa la copia.
+- Registro: se anota si la sesión de Telegram estaba, si había copia y si se restauró.
+
 ## 1.2.5
 Publicada desde las betas 1.2.5~beta1 a beta4:
 - Nuevo icono principal de Iris (perro con bobina).

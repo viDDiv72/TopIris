@@ -587,7 +587,7 @@ def show_seasons():
     show = tmdb.details("tv", p("id"))
     art = _art(show)
     meta = _meta(show)
-    store = kodiutil.read_json(resume.STORE, {})
+    store = resume._all()
     for s in show.get("seasons") or []:
         n = int(s.get("season_number") or 0)
         if n <= 0:
@@ -1015,7 +1015,7 @@ def dispatch(argv):
         resume.forget(p("key"))
         xbmc.executebuiltin("Container.Refresh")
     elif action == "clear_progress":
-        kodiutil.write_json(resume.STORE, {})
+        resume._write({})
         kodiutil.notify("Puntos de reanudación borrados")
     elif action == "clear_history":
         kodiutil.write_json(HISTORY_FILE, [])
