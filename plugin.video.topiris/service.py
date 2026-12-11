@@ -133,6 +133,32 @@ def hide_parent_folder():
         kodiutil.log("Carpeta «..» de las listas desactivada")
 
 
+def tg_status_text():
+    """Texto que se muestra en Ajustes → Telegram → Estado de Telegram."""
+    if ENGINE.ready():
+        return "Telegram activado"
+    phase = ENGINE.status().get("phase")
+    if phase in ("downloading", "loading"):
+        return "Conectando..."
+    if phase == "error":
+        return "Error: %s" % (ENGINE.status().get("error") or "")[:80]
+    if ENGINE.remembered():
+        return "Sesión guardada, sin conectar"
+    return "Desconectado"
+
+
+def update_tg_status(last):
+    """Escribe el estado en los ajustes solo cuando cambia (así Ajustes lo muestra al abrirlo)."""
+    text = tg_status_text()
+    if text != last:
+        try:
+            kodiutil.addon().setSetting("tg_status", text)
+        except Exception as exc:
+            kodiutil.log("Telegram: no se pudo escribir el estado: %s" % exc)
+        return text
+    return last
+
+
 def main():
     monitor = xbmc.Monitor()
     player = xbmc.Player()
@@ -151,8 +177,12 @@ def main():
     idle_since = None
     home = xbmcgui.Window(10000)
     last_warm = 0
+    last_tg, last_tg_check = None, 0
     out_since = time.time()
     while not monitor.abortRequested():
+        if time.time() - last_tg_check > 3:
+            last_tg_check = time.time()
+            last_tg = update_tg_status(last_tg)
         if time.time() - last_warm > WARM_EVERY:
             last_warm = time.time()
             threading.Thread(target=warm_lists, args=(monitor,), daemon=True).start()
