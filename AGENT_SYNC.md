@@ -63,7 +63,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
-- **Subida de 1.2.5~beta1** (Claude, 11/12/2026, aprobado por el usuario): commit + push a `main` del icono principal nuevo; GitHub crea la pre-release `v1.2.5-beta1` y la pone en el canal Beta. Nada como estable.
+- Ninguno ahora mismo.
 
 ---
 
