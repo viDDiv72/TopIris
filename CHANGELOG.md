@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.6~beta4
+- Torrentio y Peerflix: un mismo torrent (mismo infoHash) sale una sola vez, con los peers más altos y los proveedores que lo tenían.
+
 ## 1.2.6~beta3
 - Ajustes → Telegram: «Conectar Telegram» solo aparece si no hay conexión; «Desconectar Telegram» solo aparece cuando está conectado.
 

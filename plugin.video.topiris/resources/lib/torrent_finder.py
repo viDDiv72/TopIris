@@ -188,14 +188,22 @@ def find(kind, imdb_id, season=None, episode=None):
     for t in threads:
         t.join(30)
 
-    # Cada enlace va por separado con su proveedor (aunque el mismo torrent salga en
-    # Torrentio y en Peerflix). Solo se quitan repetidos dentro del mismo proveedor.
-    unique, seen = [], set()
+    # Un mismo torrent (mismo infoHash) sale una sola vez, aunque venga de varios proveedores.
+    # Se queda la entrada con más peers y se anotan los proveedores que lo tenían.
+    by_hash = {}
     for item in bucket:
-        key = (item["provider"], item["hash"])
-        if key not in seen:
-            seen.add(key)
-            unique.append(item)
+        current = by_hash.get(item["hash"])
+        if current is None:
+            item["providers"] = [item["provider"]]
+            by_hash[item["hash"]] = item
+            continue
+        if item["provider"] not in current["providers"]:
+            current["providers"].append(item["provider"])
+        if item["peers"] > current["peers"]:
+            seen_by = current["providers"]
+            by_hash[item["hash"]] = item
+            item["providers"] = seen_by
+    unique = list(by_hash.values())
 
     minimum = max(1, kodiutil.setting_int("min_peers", 1))
     wanted = allowed_qualities()
