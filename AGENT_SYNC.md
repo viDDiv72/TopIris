@@ -114,6 +114,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **Pruebas automáticas** (Claude, 12/12/2026, pedido por el usuario): `tests/test_iris.py`, 12 pruebas sin Kodi (filtrado por calidad, peers, enlaces sin infoHash, deduplicación entre proveedores, orden, reanudación y copia de seguridad). Ejecutar desde TopIris: `python -m unittest discover -s tests -v`. No cambian el add-on, así que no llevan versión.
 - **1.2.6~beta4** (Claude, 12/12/2026, aprobado por el usuario): los torrents repetidos entre Torrentio y Peerflix (mismo infoHash) salen una sola vez. Cambio en `torrent_finder.find()`. Probado con una simulación (dos proveedores, un torrent repetido). Archivos: `resources/lib/torrent_finder.py`, `addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Pendiente: probar en Kodi.**
 - **1.2.6~beta3** (Claude, 12/12/2026, aprobado por el usuario): «Conectar Telegram» solo visible sin conexión; «Desconectar» solo con conexión. Ajuste oculto `tg_connected` que escribe `service.py`. Archivos: `service.py`, `resources/settings.xml`, `addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Pendiente: probar en Kodi.**
 - **1.2.6~beta2** (Claude, 12/12/2026, aprobado por el usuario): Ajustes → Telegram muestra «Estado de Telegram» (activado / sesión guardada / conectando / error). Lo escribe `service.py` en `tg_status` cada vez que cambia. Archivos: `service.py`, `resources/settings.xml`, `addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Pendiente: probar en Kodi.**
