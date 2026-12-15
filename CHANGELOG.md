@@ -1,5 +1,10 @@
 # Cambios de Iris
 
+## 1.2.7~beta1
+- Favoritos: las películas, series y temporadas guardadas con el menú de Kodi abren sus enlaces, temporadas o capítulos (antes volvían al menú principal). También sirve para los favoritos ya guardados.
+- Al salir de la ficha de una película abierta desde Favoritos se vuelve a Favoritos.
+- El menú contextual de una temporada ya no abre sus capítulos en segundo plano, y desaparece «Continuar viendo», que hacía lo mismo.
+
 ## 1.2.6
 Publicada desde las betas 1.2.6~beta1 a beta5:
 - Telegram: copia de seguridad de la sesión, que se restaura al arrancar sin pedir teléfono ni código. Ajustes muestra el estado de Telegram y solo ofrece conectar cuando no hay conexión.

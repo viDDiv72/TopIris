@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """Favoritos de Kodi (los del sistema, no una lista propia) vía JSON-RPC."""
+import urllib.parse
+
 import xbmc
 import xbmcgui
 
@@ -23,6 +25,21 @@ def known_paths():
 def is_favourite(url, paths=None):
     paths = known_paths() if paths is None else paths
     return url.rstrip("/") in paths
+
+
+def _params(url):
+    query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
+    query.pop("fav", None)  # solo la llevan los favoritos añadidos desde el menú de Iris
+    return query
+
+
+def has_params(base, params):
+    """True si hay un favorito de Iris que abre justo esta pantalla.
+
+    El menú de Kodi («Añadir a favoritos») guarda la ruta tal cual, sin ninguna marca
+    nuestra, así que la única forma de reconocerlo es buscarlo en la lista de Favoritos."""
+    wanted = {k: v for k, v in params.items() if k != "fav"}
+    return any(path.startswith(base) and _params(path) == wanted for path in known_paths())
 
 
 def add(title, url, thumb=""):

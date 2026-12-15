@@ -47,6 +47,7 @@ def _stub_kodi():
 _stub_kodi()
 tf = importlib.import_module("resources.lib.torrent_finder")
 resume = importlib.import_module("resources.lib.resume")
+kodi_favs = importlib.import_module("resources.lib.kodi_favs")
 
 HASH_A = "a" * 40
 HASH_B = "b" * 40
@@ -150,6 +151,31 @@ class ResumeTests(unittest.TestCase):
         resume.forget("movie:278")
         with open(os.path.join(PROFILE, resume.BACKUP), encoding="utf-8") as fh:
             self.assertNotIn("movie:278", json.load(fh))
+
+
+class FavouriteTests(unittest.TestCase):
+    """Los favoritos del menú de Kodi se guardan sin «fav=1» y hay que reconocerlos igual."""
+    BASE = "plugin://plugin.video.topiris/"
+
+    def setUp(self):
+        self._orig = kodi_favs.known_paths
+        kodi_favs.known_paths = lambda: {
+            self.BASE + "?action=show&id=153312",
+            self.BASE + "?action=season&id=1396&s=3&fav=1",
+            "plugin://otro.addon/?action=show&id=99"}
+
+    def tearDown(self):
+        kodi_favs.known_paths = self._orig
+
+    def test_favorito_guardado_por_kodi(self):
+        self.assertTrue(kodi_favs.has_params(self.BASE, {"id": "153312", "action": "show"}))
+
+    def test_favorito_guardado_por_iris(self):
+        self.assertTrue(kodi_favs.has_params(self.BASE, {"action": "season", "id": "1396", "s": "3"}))
+
+    def test_lo_que_no_es_favorito(self):
+        self.assertFalse(kodi_favs.has_params(self.BASE, {"action": "season", "id": "1396", "s": "2"}))
+        self.assertFalse(kodi_favs.has_params(self.BASE, {"action": "show", "id": "99"}))
 
 
 def tearDownModule():

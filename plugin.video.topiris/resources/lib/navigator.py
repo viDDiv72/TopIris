@@ -604,8 +604,11 @@ def show_seasons():
         if count:
             # Kodi pinta con esto la marca de «vista» o los capítulos pendientes sobre el póster
             li.setProperty("TotalEpisodes", str(count))
-            li.setProperty("WatchedEpisodes", str(min(seen, count)))
-            li.setProperty("UnWatchedEpisodes", str(max(count - seen, 0)))
+            # Con «WatchedEpisodes» a 0, Kodi recorre todos los capítulos al abrir el menú
+            # contextual (busca alguno a medias) y se abría una ficha de enlaces por cada uno.
+            # «UnWatchedEpisodes» no se pone: añadía «Continuar viendo» a ese menú, que hace lo mismo.
+            if seen:
+                li.setProperty("WatchedEpisodes", str(min(seen, count)))
         sart = dict(art)
         if s.get("poster_path"):
             sart.update({"poster": tmdb.poster_url(s["poster_path"]), "thumb": tmdb.poster_url(s["poster_path"])})
@@ -949,16 +952,36 @@ def _came_from_outside():
     try:
         inside = float(home.getProperty("topiris_inside_ts") or 0)
         entered = float(home.getProperty("topiris_entered_ts") or 0)
+        fav = float(home.getProperty("topiris_fav_ts") or 0)
     except ValueError:
         return False
     if not inside:
         return False  # servicio aún sin datos
+    if now - fav < 3:
+        return False  # se acaba de abrir un favorito: ya se está navegando dentro de él
     if now - inside > 3:
         return True
     if entered and now - entered < 6:
         home.clearProperty("topiris_entered_ts")
-        return True
+        return not 0 <= entered - fav < 5  # esa entrada fue la del propio favorito
     return False
+
+
+def _opened_from_favourite():
+    """True si esta carpeta se ha abierto desde Favoritos (y no es la última carpeta recordada)."""
+    return bool(p("fav")) or kodi_favs.has_params(BASE, Ctx.params)
+
+
+def _inside_list():
+    """True si en pantalla hay una lista de Iris."""
+    return xbmc.getInfoLabel("Container.FolderPath").startswith(BASE)
+
+
+def _open_folder(route):
+    try:
+        route()
+    except TmdbError as exc:
+        fail_dir(str(exc))
 
 
 def dispatch(argv):
@@ -976,13 +999,6 @@ def dispatch(argv):
         "movie": lambda: sources_screen("movie", p("id")),
         "episode": lambda: sources_screen("tv", p("id"), p_int("s"), p_int("e")),
     }
-    if action == "movie" and p("fav"):
-        # Favorito de película: la ficha de enlaces es una ventana, no una carpeta. Si Kodi la abre
-        # como carpeta falla y vuelve al menú principal. Cerramos la carpeta y la abrimos aparte.
-        xbmcplugin.endOfDirectory(Ctx.handle, succeeded=False)
-        time.sleep(1.5)
-        xbmc.executebuiltin("RunPlugin(%s)" % url(action="movie_open", id=p("id")))
-        return
     if action == "go":
         # Página siguiente o anterior: se abre en su propia ventana, así «atrás» vuelve a la página de antes.
         xbmcplugin.endOfDirectory(Ctx.handle, succeeded=False)
@@ -991,7 +1007,24 @@ def dispatch(argv):
         return
     if not action:
         xbmcgui.Window(10000).clearProperty("topiris_entered_ts")  # ya está en el menú principal
-    elif action in folder_routes and not p("fav") and _came_from_outside():
+    elif action in ("movie", "episode") and (_came_from_outside() or not _inside_list()):
+        # Favorito de película o capítulo. La ficha de enlaces es una ventana, no una carpeta:
+        # se cierra la carpeta, se vuelve a donde estaba el usuario y se abre la ficha encima.
+        kodiutil.log("Entrada desde Favoritos en «%s»" % action)
+        xbmcgui.Window(10000).setProperty("topiris_fav_ts", str(time.time()))
+        xbmcplugin.endOfDirectory(Ctx.handle, succeeded=False)
+        time.sleep(1)  # Kodi termina de «fallar» la carpeta
+        if xbmc.getCondVisibility("Window.IsActive(videos)") and not _inside_list():
+            xbmc.executebuiltin("Action(Back)", True)  # deja Vídeos, que se ha quedado vacío
+            time.sleep(0.5)
+        xbmc.executebuiltin("RunPlugin(%s)" % url(
+            action="open_sources", kind=action, id=p("id"), s=p("s"), e=p("e")))
+        return
+    elif action in folder_routes and _came_from_outside():
+        if _opened_from_favourite():
+            xbmcgui.Window(10000).setProperty("topiris_fav_ts", str(time.time()))
+            kodiutil.log("Entrada desde Favoritos en «%s»" % action)
+            return _open_folder(folder_routes[action])
         # Kodi recuerda la última carpeta del addon y entra directamente en ella.
         # Al volver a entrar desde fuera se empieza siempre por el menú principal.
         kodiutil.log("Entrada desde fuera en «%s»: vuelvo al menú principal" % action)
@@ -999,19 +1032,13 @@ def dispatch(argv):
         xbmc.executebuiltin("Container.Update(%s,replace)" % BASE)
         return
     if action in folder_routes:
-        try:
-            folder_routes[action]()
-        except TmdbError as exc:
-            fail_dir(str(exc))
-        return
+        return _open_folder(folder_routes[action])
 
-    if action == "movie_open":
+    if action == "open_sources":
         # Ficha de enlaces abierta desde un favorito (ver arriba).
-        try:
-            sources_screen("movie", p("id"))
-        except TmdbError as exc:
-            kodiutil.notify(str(exc), error=True)
-        return
+        if p("kind") == "episode":
+            return sources_screen("tv", p("id"), p_int("s"), p_int("e"))
+        return sources_screen("movie", p("id"))
 
     if action == "new_search":
         new_search()
