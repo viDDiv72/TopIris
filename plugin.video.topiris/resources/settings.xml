@@ -12,8 +12,4 @@
         <setting type="action" label="[COLOR deepskyblue]Vincular AllDebrid[/COLOR]" action="RunPlugin(plugin://plugin.video.topiris/?action=ad_login)" option="close" visible="eq(-2,false)"/>
         <setting type="action" label="Desvincular AllDebrid" action="RunPlugin(plugin://plugin.video.topiris/?action=ad_logout)" option="close" visible="eq(-3,true)"/>
     </category>
-    <category label="Reproducción">
-        <setting id="resume_mode" type="enum" label="Al volver a abrir algo que dejaste a medias" values="Preguntar si continuar|Continuar siempre donde lo dejé|Empezar siempre desde el principio" default="0"/>
-        <setting type="action" label="Borrar todos los puntos de reanudación" action="RunPlugin(plugin://plugin.video.topiris/?action=clear_progress)"/>
-    </category>
 </settings>

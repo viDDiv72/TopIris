@@ -141,6 +141,21 @@ class ResumeTests(unittest.TestCase):
         resume.save("movie:278", 7000, 7200)
         self.assertTrue(resume.is_watched(resume.get("movie:278")))
 
+    def test_siempre_sigue_donde_se_dejo(self):
+        self.assertEqual(resume.start_for("movie:278"), 0)
+        resume.save("movie:278", 600, 7200)
+        self.assertEqual(resume.start_for("movie:278"), 600.0)
+        resume.save("movie:278", 7000, 7200)
+        self.assertEqual(resume.start_for("movie:278"), 0)
+
+    def test_volver_a_ver_no_quita_la_marca(self):
+        resume.save("movie:278", 7000, 7200)
+        resume.save("movie:278", 600, 7200)
+        self.assertTrue(resume.is_watched(resume.get("movie:278")))
+        self.assertEqual(resume.start_for("movie:278"), 600.0)
+        resume.mark("movie:278", False)
+        self.assertFalse(resume.is_watched(resume.get("movie:278")))
+
     def test_copia_de_seguridad_si_falta_el_principal(self):
         resume.save("movie:278", 600, 7200)
         os.remove(os.path.join(PROFILE, resume.STORE))

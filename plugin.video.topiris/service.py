@@ -63,7 +63,7 @@ class ResumeTracker(object):
             self._store()
             kodiutil.log("Reanudación: guardado %s en %ds de %ds" % (self.active["key"], self.pos, self.total))
             key = self.active["key"]
-            if key.startswith("tv:") and resume.is_watched(resume.get(key)):
+            if key.startswith("tv:") and self.total > 0 and self.pos / self.total >= resume.WATCHED_RATIO:
                 self.finished = key  # capítulo visto del todo: toca el siguiente
             self.active = None
             return

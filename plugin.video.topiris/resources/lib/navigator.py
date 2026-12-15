@@ -477,17 +477,13 @@ def continue_watching():
 
 
 def _start_point(kind, tmdb_id, season, episode, title, art):
-    """Pregunta si continuar y deja el aviso para el servicio. None = el usuario canceló."""
+    """Deja el aviso para que el servicio siga siempre donde se quedó."""
     key = resume.key_for(kind, tmdb_id, season, episode)
-    start = resume.ask_start(key, title)
-    if start is None:
-        return None
     if season is not None:
         target = url(action="episode", id=tmdb_id, s=season, e=episode)
     else:
         target = url(action="movie", id=tmdb_id)
-    resume.set_pending(key, start, {"title": title, "poster": art.get("poster", ""), "fanart": art.get("fanart", ""), "target": target})
-    return start
+    resume.set_pending(key, resume.start_for(key), {"title": title, "poster": art.get("poster", ""), "fanart": art.get("fanart", ""), "target": target})
 
 
 # =============================================================== búsqueda
@@ -869,8 +865,7 @@ def _play_magnet(magnet, kind, tmdb_id, season, episode, label=None, filename=""
     if dead and not direct:
         return  # sin peers, Elementum no puede con él (ya se ha avisado)
     li, art, name = _play_item(kind, tmdb_id, season, episode, label)
-    if _start_point(kind, tmdb_id, season, episode, name, art) is None:
-        return
+    _start_point(kind, tmdb_id, season, episode, name, art)
     if not direct:
         elementum_link.play(magnet, kind, tmdb_id, li, season, episode)
         return
@@ -910,8 +905,7 @@ def play_tg():
     item = {"file_id": p("fid"), "chat_id": p("chat") or 0, "message_id": p("msg") or 0, "size": p("size") or 0, "name": p("name")}
     stream = remote.stream_url(item)
     li, art, name = _play_item(kind, tmdb_id, season, episode)
-    if _start_point(kind, tmdb_id, season, episode, name, art) is None:
-        return
+    _start_point(kind, tmdb_id, season, episode, name, art)
     li.setPath(stream)
     li.setContentLookup(False)
     li.setProperty("IsPlayable", "true")
@@ -1107,9 +1101,6 @@ def dispatch(argv):
     elif action == "forget_progress":
         resume.forget(p("key"))
         xbmc.executebuiltin("Container.Refresh")
-    elif action == "clear_progress":
-        resume._write({})
-        kodiutil.notify("Puntos de reanudación borrados")
     elif action == "clear_history":
         kodiutil.write_json(HISTORY_FILE, [])
         kodiutil.notify("Historial de búsquedas borrado")

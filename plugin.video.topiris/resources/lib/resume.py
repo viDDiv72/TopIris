@@ -48,8 +48,8 @@ def save(key, pos, total, extra=None):
     entry.update({"pos": float(pos), "total": float(total), "ts": time.time()})
     if total and pos / total >= WATCHED_RATIO:
         entry.update({"pos": 0.0, "watched": True})
-    elif pos >= MIN_SECONDS:
-        entry["watched"] = False
+    # Volver a ver algo no le quita la marca de visto (solo «Marcar como no visto»).
+    entry.setdefault("watched", False)
     data[key] = entry
     _write(data)
     return entry
@@ -84,7 +84,7 @@ def in_progress():
 
 
 def resumable(entry):
-    return bool(entry) and not entry.get("watched") and entry.get("pos", 0) >= MIN_SECONDS \
+    return bool(entry) and entry.get("pos", 0) >= MIN_SECONDS \
         and entry.get("total", 0) > 0 and entry["pos"] < entry["total"] * WATCHED_RATIO
 
 
@@ -93,25 +93,10 @@ def clock(seconds):
     return "%d:%02d:%02d" % (seconds // 3600, (seconds % 3600) // 60, seconds % 60)
 
 
-def ask_start(key, title):
-    """Devuelve el segundo desde el que empezar, o None si el usuario cancela."""
+def start_for(key):
+    """Segundo desde el que empezar: siempre donde se dejó, o 0 si no está a medias."""
     entry = get(key)
-    if not resumable(entry):
-        return 0
-    mode = kodiutil.setting_int("resume_mode", 0)
-    if mode == 1:
-        return entry["pos"]
-    if mode == 2:
-        return 0
-    import xbmcgui
-    pct = int(entry["pos"] * 100 / entry["total"])
-    choice = xbmcgui.Dialog().select(title, [
-        "Continuar desde %s (%d %%)" % (clock(entry["pos"]), pct),
-        "Empezar desde el principio",
-    ])
-    if choice < 0:
-        return None
-    return entry["pos"] if choice == 0 else 0
+    return entry["pos"] if resumable(entry) else 0
 
 
 def set_pending(key, start, info):
