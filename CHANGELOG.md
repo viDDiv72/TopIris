@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.9~beta1
+- Películas → Por género: imagen propia para Suspense, Romance, Historia, Música y Película de TV (antes salía un círculo genérico).
+
 ## 1.2.8
 Publicada desde las betas 1.2.8~beta1 y beta2:
 - AllDebrid (opcional): se vincula en Ajustes → AllDebrid con un código en alldebrid.com/pin. Si AllDebrid tiene el torrent, se reproduce directo; si no, sigue con Elementum. Sin vincular, Iris funciona igual que antes.
