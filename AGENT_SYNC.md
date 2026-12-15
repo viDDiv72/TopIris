@@ -69,8 +69,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
 **Estado a 15/12/2026 (lo deja Claude):**
-- **Estable:** Iris **1.2.8** (release `v1.2.8`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
-- **Última beta:** 1.2.9~beta1 (imágenes de géneros). La siguiente beta será **1.2.9~beta2**.
+- **Estable:** Iris **1.2.9** (release `v1.2.9`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
+- **Última beta:** 1.2.9~beta1 (ya incluida en la 1.2.9). La siguiente beta será **1.3.0~beta1**.
 - **Sin trabajo en curso.**
 - **Pendiente de probar por el usuario:** AllDebrid con su cuenta real; favoritos y sesión de Telegram en la VontarX4 y la Mibox.
 - **Fallo visto, sin tocar:** en este PC con Windows no se guarda la copia de la sesión de Telegram al arrancar (`td.binlog`, «Permission denied»). No se ha comprobado en Android.
@@ -120,7 +120,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
-- **1.2.9~beta1** (Claude, 15/12/2026, pedido por el usuario): imágenes propias, hechas por el usuario, para cinco géneros de Películas: Suspense (`53.png`), Romance (`10749.png`), Historia (`36.png`), Música (`10402.png`) y Película de TV (`10770.png`), en `resources/media/genres/`, 512 × 512 con fondo transparente. No cambia el código. Ya no queda ningún género de Películas ni de Series con el icono genérico. Comprobado en pantalla en el Kodi del PC. Pendiente: visto bueno del usuario para publicarla.
+- **1.2.9** publicada como estable (Claude, 15/12/2026, pedido por el usuario): igual que 1.2.9~beta1.
+- **1.2.9~beta1** (Claude, 15/12/2026, pedido por el usuario): imágenes propias, hechas por el usuario, para cinco géneros de Películas: Suspense (`53.png`), Romance (`10749.png`), Historia (`36.png`), Música (`10402.png`) y Película de TV (`10770.png`), en `resources/media/genres/`, 512 × 512 con fondo transparente. No cambia el código. Ya no queda ningún género de Películas ni de Series con el icono genérico. Comprobado en pantalla en el Kodi del PC.
 - **1.2.8** publicada como estable (Claude, 15/12/2026, pedido por el usuario): igual que 1.2.8~beta2. AllDebrid probado solo con un servidor simulado; falta la prueba con la cuenta real.
 - **1.2.8~beta2** (Claude, 15/12/2026, pedido por el usuario): fuera la categoría «Reproducción» de Ajustes (`resume_mode` y `clear_progress`); `resume.start_for()` sustituye a `ask_start()` y continúa siempre donde se dejó. La marca de visto ya no se pierde al volver a ver algo; `service.py` decide el siguiente capítulo por la posición real, no por la marca. Archivos: `resume.py`, `navigator.py`, `service.py`, `settings.xml`, `tests/test_iris.py`. Probado en Kodi del PC.
 - **1.2.8~beta1** (Claude, 15/12/2026, aprobado por el usuario): AllDebrid opcional. Nuevo `resources/lib/alldebrid.py` (vinculación por código PIN; la clave se guarda en `alldebrid.json` de los datos del add-on, nunca en el repositorio ni en el registro). `navigator.py` (`_play_magnet`: AllDebrid primero, Elementum después), `torrent_finder.find(with_dead=…)` (torrents sin peers al final, solo si está vinculado; `has_links()` no cambia), `service.py` (reconoce el enlace directo por la propiedad `topiris_direct`), `settings.xml` (categoría AllDebrid) y `tests/test_alldebrid.py`. Si AllDebrid no tiene el torrent, se quita de la cuenta solo lo recién añadido. Probado en Kodi del PC con un servidor simulado; **falta probar con la cuenta real del usuario**.

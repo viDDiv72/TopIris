@@ -1,5 +1,9 @@
 # Cambios de Iris
 
+## 1.2.9
+Publicada desde la beta 1.2.9~beta1:
+- Películas → Por género: imagen propia para Suspense, Romance, Historia, Música y Película de TV.
+
 ## 1.2.9~beta1
 - Películas → Por género: imagen propia para Suspense, Romance, Historia, Música y Película de TV (antes salía un círculo genérico).
 
