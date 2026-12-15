@@ -6,7 +6,7 @@ import time
 import xbmc
 import xbmcgui
 
-from resources.lib import kodiutil, resume
+from resources.lib import alldebrid, kodiutil, resume
 from resources.lib.tg import native
 from resources.lib.tg.engine import ENGINE
 from resources.lib.tg.server import LocalServer
@@ -44,6 +44,9 @@ class ResumeTracker(object):
 
     @staticmethod
     def _ours(path):
+        direct = xbmcgui.Window(10000).getProperty("topiris_direct")  # enlace directo de AllDebrid
+        if direct and path.split("|")[0] == direct:
+            return True
         return path.startswith(("http://127.0.0.1", "http://localhost", "plugin://plugin.video.elementum"))
 
     def tick(self, playing, path):
@@ -173,6 +176,10 @@ def main():
         hide_parent_folder()
     except Exception as exc:
         kodiutil.log("No se pudo quitar la carpeta «..»: %s" % exc)
+    try:
+        alldebrid.sync_settings()
+    except Exception as exc:
+        kodiutil.log("AllDebrid: no se pudo escribir el estado: %s" % exc)
     tracker = ResumeTracker(player)
     marker = "127.0.0.1:%d/tg/" % server.port
     playing_tg = False

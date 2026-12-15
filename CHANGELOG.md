@@ -1,5 +1,11 @@
 # Cambios de Iris
 
+## 1.2.8~beta1
+- AllDebrid (opcional): se vincula en Ajustes → AllDebrid con un código en alldebrid.com/pin, sin escribir claves. Sin vincular, Iris funciona igual que antes.
+- Al elegir un torrent se pregunta primero a AllDebrid: si lo tiene, se reproduce directo; si no, sigue con Elementum.
+- Con AllDebrid vinculado, los torrents sin peers salen al final de la lista, marcados «sin peers · AllDebrid».
+- Reanudar, marcar como visto y pasar al siguiente capítulo funcionan también con los enlaces directos.
+
 ## 1.2.7
 Publicada desde la beta 1.2.7~beta1: favoritos corregidos (películas, series y temporadas).
 

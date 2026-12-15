@@ -175,8 +175,11 @@ def _query(provider, base, kind, imdb_id, season, episode, bucket, errors):
                 time.sleep(1.5)
 
 
-def find(kind, imdb_id, season=None, episode=None):
-    """Devuelve (fuentes_con_peers, ocultas_sin_peers, errores)."""
+def find(kind, imdb_id, season=None, episode=None, with_dead=False):
+    """Devuelve (fuentes_con_peers, ocultas_sin_peers, errores).
+
+    with_dead: añade al final los torrents sin peers, marcados con «dead». Solo sirven con
+    AllDebrid, que puede tenerlos guardados aunque ya nadie los comparta."""
     if not imdb_id:
         return [], 0, ["El título no tiene ID de IMDb en TMDB"]
     bucket, errors, threads = [], [], []
@@ -214,6 +217,12 @@ def find(kind, imdb_id, season=None, episode=None):
     alive.sort(key=lambda x: x["peers"], reverse=True)
     alive = best_per_quality(alive, lambda x: x["provider"])
     alive.sort(key=lambda x: (QUALITY_ORDER.get(x["quality"], 0), x["peers"]), reverse=True)
+    if with_dead:
+        dead = [dict(x, dead=True) for x in unique if x["peers"] < minimum and x["quality"] in wanted]
+        dead.sort(key=lambda x: (QUALITY_ORDER.get(x["quality"], 0), x["size"]), reverse=True)
+        dead = best_per_quality(dead, lambda x: x["provider"])
+        hidden -= len(dead)
+        alive += dead
     return alive, hidden, errors
 
 

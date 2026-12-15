@@ -10,7 +10,7 @@ import xbmcgui
 import xbmcplugin
 
 from . import catalog, catalog_tmdb as tmdb
-from . import elementum_link, kodi_favs, kodiutil, resume, torrent_finder
+from . import alldebrid, elementum_link, kodi_favs, kodiutil, resume, torrent_finder
 from .catalog_tmdb import TmdbError
 
 BASE = "plugin://%s/" % kodiutil.ADDON_ID
@@ -681,11 +681,14 @@ def gather(row, season=None, episode=None):
     tg_thread = threading.Thread(target=_telegram_lookup, args=(row, season, episode, tg_items))
     tg_thread.daemon = True
     tg_thread.start()
-    torrents, hidden, errors = torrent_finder.find(kind, tmdb.imdb_of(row), season, episode)
+    torrents, hidden, errors = torrent_finder.find(
+        kind, tmdb.imdb_of(row), season, episode, with_dead=alldebrid.connected())
     tg_thread.join(90)
     # Telegram viene ordenado por parecido con el título y tamaño: quedan los mejores de cada calidad.
     tg_items = torrent_finder.best_per_quality(list(tg_items), lambda x: "Telegram")
-    kodiutil.log("Fuentes: %d torrents con peers, %d ocultos sin peers, %d Telegram" % (len(torrents), hidden, len(tg_items)))
+    dead = sum(1 for x in torrents if x.get("dead"))
+    kodiutil.log("Fuentes: %d torrents con peers, %d sin peers para AllDebrid, %d ocultos, %d Telegram" % (
+        len(torrents) - dead, dead, hidden, len(tg_items)))
     return torrents, tg_items, errors
 
 
@@ -693,8 +696,9 @@ def _torrent_label(item):
     color = "gold" if item["provider"] == "Torrentio" else "lightgreen"
     rel = item.get("release") or ""
     rel = rel if len(rel) <= 70 else rel[:67] + "..."
-    return "[COLOR %s][%s][/COLOR] [B]%s[/B] · %d peers · %s — %s" % (
-        color, item["provider"], item["quality"], item["peers"], torrent_finder.human_size(item["size"]), rel)
+    peers = "[COLOR gray]sin peers · AllDebrid[/COLOR]" if item.get("dead") else "%d peers" % item["peers"]
+    return "[COLOR %s][%s][/COLOR] [B]%s[/B] · %s · %s — %s" % (
+        color, item["provider"], item["quality"], peers, torrent_finder.human_size(item["size"]), rel)
 
 
 def _tg_label(item):
@@ -724,13 +728,15 @@ SOURCE_ORDER = {"Torrentio": 0, "Peerflix": 1, "Telegram": 2}
 
 
 def _ordered_choices(tg_items, torrents):
-    """Primero Torrentio, luego Peerflix y al final Telegram; dentro de cada uno, de más calidad a menos y por peers."""
+    """Primero Torrentio, luego Peerflix y al final Telegram; dentro de cada uno, de más calidad a menos y por peers.
+
+    Los torrents sin peers (solo sirven con AllDebrid) van detrás de todo lo demás."""
     choices = [("tg", x) for x in tg_items] + [("torrent", x) for x in torrents]
 
     def key(choice):
         t, item = choice
         source = "Telegram" if t == "tg" else item["provider"]
-        return (SOURCE_ORDER.get(source, 9), -torrent_finder.QUALITY_ORDER.get(item.get("quality"), 0),
+        return (bool(item.get("dead")), SOURCE_ORDER.get(source, 9), -torrent_finder.QUALITY_ORDER.get(item.get("quality"), 0),
                 -int(item.get("peers") or 0))
     return sorted(choices, key=key)  # sorted es estable: Telegram mantiene su orden
 
@@ -767,7 +773,8 @@ def sources_screen(kind, tmdb_id, season=None, episode=None):
 
     if season is None or (season == 1 and episode == 1):
         if torrents or tg_items or not errors:
-            availability.remember(kind, tmdb_id, bool(torrents or tg_items))
+            # Los que no tienen peers no cuentan: hasta probarlos no se sabe si AllDebrid los tiene.
+            availability.remember(kind, tmdb_id, bool(tg_items) or any(not x.get("dead") for x in torrents))
     if not torrents and not tg_items:
         msg = "No hay enlaces para «%s»" % title
         if errors:
@@ -824,7 +831,8 @@ def sources_screen(kind, tmdb_id, season=None, episode=None):
                            "name": item.get("name") or ""})
         play_tg()
     else:
-        Ctx.params.update({"magnet": torrent_finder.magnet(item), "title": heading})
+        Ctx.params.update({"magnet": torrent_finder.magnet(item), "title": heading,
+                           "file": item.get("release") or "", "dead": "1" if item.get("dead") else ""})
         play_torrent()
 
 
@@ -852,12 +860,44 @@ def _opt_int(name):
 
 
 def play_torrent():
-    kind, tmdb_id = p("kind"), p("id")
-    season, episode = _opt_int("s"), _opt_int("e")
-    li, art, name = _play_item(kind, tmdb_id, season, episode, p("title"))
+    _play_magnet(p("magnet"), p("kind"), p("id"), _opt_int("s"), _opt_int("e"), p("title"), p("file", ""), bool(p("dead")))
+
+
+def _play_magnet(magnet, kind, tmdb_id, season, episode, label=None, filename="", dead=False):
+    """Reproduce con AllDebrid si está vinculado y ya tiene el torrent; si no, con Elementum."""
+    direct = _from_alldebrid(magnet, season, episode, filename, dead)
+    if dead and not direct:
+        return  # sin peers, Elementum no puede con él (ya se ha avisado)
+    li, art, name = _play_item(kind, tmdb_id, season, episode, label)
     if _start_point(kind, tmdb_id, season, episode, name, art) is None:
         return
-    elementum_link.play(p("magnet"), kind, tmdb_id, li, season, episode)
+    if not direct:
+        elementum_link.play(magnet, kind, tmdb_id, li, season, episode)
+        return
+    li.setPath(direct)
+    li.setContentLookup(False)
+    li.setProperty("IsPlayable", "true")
+    # El servicio reconoce así el vídeo para guardar por dónde va (la dirección cambia cada vez).
+    xbmcgui.Window(10000).setProperty("topiris_direct", direct)
+    xbmc.Player().play(direct, li)
+
+
+def _from_alldebrid(magnet, season, episode, filename, dead):
+    if not alldebrid.connected():
+        return None
+    bg = xbmcgui.DialogProgressBG()
+    bg.create(kodiutil.NAME, "Preguntando a AllDebrid...")
+    try:
+        return alldebrid.resolve(magnet, season, episode, filename)
+    except alldebrid.NotCached:
+        msg = "AllDebrid no tiene este enlace. Elige otro" if dead else "AllDebrid aún no lo tiene: sigo con Elementum"
+        kodiutil.log("AllDebrid: no lo tiene")
+    except alldebrid.AllDebridError as exc:
+        msg = str(exc)
+    finally:
+        bg.close()
+    kodiutil.notify(msg, ms=5000)
+    return None
 
 
 def play_tg():
@@ -902,10 +942,8 @@ def pick_and_play():
         return
     t, item = choices[idx]
     if t == "torrent":
-        li, art, name = _play_item(kind, tmdb_id, season, episode)
-        if _start_point(kind, tmdb_id, season, episode, name, art) is None:
-            return
-        elementum_link.play(torrent_finder.magnet(item), kind, tmdb_id, li, season, episode)
+        _play_magnet(torrent_finder.magnet(item), kind, tmdb_id, season, episode,
+                     filename=item.get("release") or "", dead=bool(item.get("dead")))
     else:
         Ctx.params.update({"fid": item["file_id"], "chat": item.get("chat_id"), "msg": item.get("message_id"),
                            "size": item.get("size"), "name": item.get("name"),
@@ -1078,6 +1116,12 @@ def dispatch(argv):
     elif action == "clear_cache":
         tmdb.clear_cache()
         kodiutil.notify("Caché de TMDB borrada")
+    elif action == "ad_login":
+        alldebrid.login()
+    elif action == "ad_logout":
+        if xbmcgui.Dialog().yesno(kodiutil.NAME, "¿Desvincular AllDebrid de este aparato?"):
+            alldebrid.logout()
+            kodiutil.notify("AllDebrid desvinculado")
     elif action == "tg_login":
         from .tg import login
         login.connect()

@@ -64,6 +64,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
 **Estado a 11/12/2026 (lo deja Claude):**
+- **1.2.8~beta1** (Claude, 15/12/2026, aprobado por el usuario): AllDebrid opcional. Nuevo `resources/lib/alldebrid.py` (vinculación por código PIN; la clave se guarda en `alldebrid.json` de los datos del add-on, nunca en el repositorio ni en el registro). `navigator.py` (`_play_magnet`: AllDebrid primero, Elementum después), `torrent_finder.find(with_dead=…)` (torrents sin peers al final, solo si está vinculado; `has_links()` no cambia), `service.py` (reconoce el enlace directo por la propiedad `topiris_direct`), `settings.xml` (categoría AllDebrid) y `tests/test_alldebrid.py`. Si AllDebrid no tiene el torrent, se quita de la cuenta solo lo recién añadido. Probado en Kodi del PC con un servidor simulado; **falta probar con la cuenta real del usuario**. No publicar como estable hasta que lo confirme.
 - **Estable:** Iris **1.2.5** (release `v1.2.5`, publicada). Repositorio estable en 1.0.3.
 - **Última beta:** 1.2.5~beta4 (ya incluida en la 1.2.5). La siguiente beta será **1.2.6~beta1**.
 - **Sin trabajo en curso.** Pendiente de comprobar en Kodi por el usuario: encabezado «Series · Nombre» y «Películas · valor» (beta22); «Por año» de películas en Muro de iconos.
