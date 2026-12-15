@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.2.7
+Publicada desde la beta 1.2.7~beta1: favoritos corregidos (películas, series y temporadas).
+
 ## 1.2.7~beta1
 - Favoritos: las películas, series y temporadas guardadas con el menú de Kodi abren sus enlaces, temporadas o capítulos (antes volvían al menú principal). También sirve para los favoritos ya guardados.
 - Al salir de la ficha de una película abierta desde Favoritos se vuelve a Favoritos.
