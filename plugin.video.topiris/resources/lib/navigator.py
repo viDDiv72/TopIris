@@ -612,6 +612,12 @@ def show_seasons():
         li.setArt(sart)
         _info(li, {"title": "Temporada %d" % n, "plot": s.get("overview") or meta["plot"], "season": n,
                    "tvshowtitle": meta["title"], "mediatype": "season", "year": meta["year"]})
+        li.addContextMenuItems([(
+            "Añadir temporada a Favoritos",
+            "RunPlugin(%s)" % url(action="fav", title="%s · Temporada %d" % (meta["title"], n),
+                                  target=url(action="season", id=show["id"], s=n, fav=1),
+                                  thumb=sart.get("poster", "")),
+        )])
         xbmcplugin.addDirectoryItem(Ctx.handle, url(action="season", id=show["id"], s=n), li, True)
     finish("seasons", view=VIEW_BIG_LIST, title="Series · %s" % tmdb.title_of(show))
 
@@ -790,11 +796,18 @@ def sources_screen(kind, tmdb_id, season=None, episode=None):
         "plot": meta["plot"],
         "facts": _facts(meta, season, episode, ep_name),
     }
-    fav_target = url(action="movie" if kind == "movie" else "show", id=tmdb_id, fav=1)
-    fav_title = "%s (%d)" % (title, meta["year"]) if meta["year"] else title
+    if kind == "tv" and season is not None:
+        # Desde un episodio se guarda la temporada, no la serie completa.
+        fav_target = url(action="season", id=tmdb_id, s=season, fav=1)
+        fav_title = "%s · Temporada %d" % (title, season)
+    else:
+        fav_target = url(action="movie" if kind == "movie" else "show", id=tmdb_id, fav=1)
+        fav_title = "%s (%d)" % (title, meta["year"]) if meta["year"] else title
 
     def add_fav():
-        kodi_favs.add(fav_title, fav_target, art.get("poster", ""))
+        # La pulsación larga ya no añade directamente: primero se pregunta.
+        if xbmcgui.Dialog().contextmenu(["Añadir a Favoritos de Kodi"]) == 0:
+            kodi_favs.add(fav_title, fav_target, art.get("poster", ""))
 
     idx = sources_window.choose(entries, props, context=add_fav)
     if idx < 0:
@@ -963,6 +976,13 @@ def dispatch(argv):
         "movie": lambda: sources_screen("movie", p("id")),
         "episode": lambda: sources_screen("tv", p("id"), p_int("s"), p_int("e")),
     }
+    if action == "movie" and p("fav"):
+        # Favorito de película: la ficha de enlaces es una ventana, no una carpeta. Si Kodi la abre
+        # como carpeta falla y vuelve al menú principal. Cerramos la carpeta y la abrimos aparte.
+        xbmcplugin.endOfDirectory(Ctx.handle, succeeded=False)
+        time.sleep(1.5)
+        xbmc.executebuiltin("RunPlugin(%s)" % url(action="movie_open", id=p("id")))
+        return
     if action == "go":
         # Página siguiente o anterior: se abre en su propia ventana, así «atrás» vuelve a la página de antes.
         xbmcplugin.endOfDirectory(Ctx.handle, succeeded=False)
@@ -983,6 +1003,14 @@ def dispatch(argv):
             folder_routes[action]()
         except TmdbError as exc:
             fail_dir(str(exc))
+        return
+
+    if action == "movie_open":
+        # Ficha de enlaces abierta desde un favorito (ver arriba).
+        try:
+            sources_screen("movie", p("id"))
+        except TmdbError as exc:
+            kodiutil.notify(str(exc), error=True)
         return
 
     if action == "new_search":

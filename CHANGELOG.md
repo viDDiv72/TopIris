@@ -1,5 +1,10 @@
 # Cambios de Iris
 
+## 1.2.6~beta5
+- Pulsación larga de OK en la ficha de enlaces: pregunta antes de añadir a Favoritos (ya no añade directamente).
+- Favoritos de película: al abrirlos se muestra la ficha de enlaces para elegir el enlace (antes volvía al menú principal).
+- Series: se puede añadir a Favoritos una temporada concreta (desde la lista de temporadas o desde la ficha de un episodio). Al abrirla salen sus capítulos.
+
 ## 1.2.6~beta4
 - Torrentio y Peerflix: un mismo torrent (mismo infoHash) sale una sola vez, con los peers más altos y los proveedores que lo tenían.
 
