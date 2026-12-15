@@ -1,5 +1,12 @@
 # Cambios de Iris
 
+## 1.3.0~beta1
+- Buscar: encuentra los títulos por palabras sueltas. Ya no importan los guiones, los signos ni el orden, y «2», «II» y «dos» son lo mismo. Si no sale nada, admite pequeñas erratas.
+- Buscar: los títulos que no están en la lista de Iris se buscan también en TMDB, y salen si tienen enlaces.
+- Enlaces: si un enlace no arranca, vuelve la misma lista con ese enlace marcado «No arrancó» y el cursor en el siguiente. También al elegir el siguiente capítulo.
+- Enlaces: la lista de un título se recuerda 15 minutos, así al volver a entrar sale al momento.
+- Series → Por año y Por género: arriba pone «Series · …» (antes ponía «Películas · …»).
+
 ## 1.2.9
 Publicada desde la beta 1.2.9~beta1:
 - Películas → Por género: imagen propia para Suspense, Romance, Historia, Música y Película de TV.

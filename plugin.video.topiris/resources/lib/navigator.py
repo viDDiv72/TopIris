@@ -10,7 +10,7 @@ import xbmcgui
 import xbmcplugin
 
 from . import catalog, catalog_tmdb as tmdb
-from . import alldebrid, elementum_link, kodi_favs, kodiutil, resume, torrent_finder
+from . import alldebrid, elementum_link, kodi_favs, kodiutil, link_memory, playback, resume, title_search, torrent_finder
 from .catalog_tmdb import TmdbError
 
 BASE = "plugin://%s/" % kodiutil.ADDON_ID
@@ -308,14 +308,15 @@ def show_filtered():
     rows = catalog.load(name) or []
     if by == "year":
         sel = [r for r in rows if str(_row_year(r)) == val]
-        title = "Películas · %s" % val
+        value = val
     else:
         try:
             gid = int(val)
         except ValueError:
             gid = -1
         sel = [r for r in rows if gid in (r.get("genre_ids") or [])]
-        title = "Películas · %s" % _genre_names(_kind_of(name)).get(gid, "")
+        value = _genre_names(_kind_of(name)).get(gid, "")
+    title = "%s · %s" % (CAT_TITLE.get(name, "Películas"), value)
     pages = max(1, (len(sel) + PER_PAGE - 1) // PER_PAGE)
     start = (page - 1) * PER_PAGE
     base = dict(action="filt", name=name, by=by, val=val)
@@ -517,41 +518,72 @@ def new_search():
     xbmc.executebuiltin("ActivateWindow(Videos,%s,return)" % target)
 
 
-def _norm(text):
-    """Minúsculas y sin tildes, para que «pelicula» encuentre «Película»."""
-    import unicodedata
-    text = unicodedata.normalize("NFKD", str(text or "").lower())
-    return "".join(c for c in text if not unicodedata.combining(c))
+OUTSIDE_MAX = 12     # títulos de TMDB que se comprueban si la lista no tiene nada
+OUTSIDE_EXTRA = 6    # ídem cuando la lista ya tiene resultados (solo los que llevan esas palabras)
 
 
-def _catalog_matches(kind, text):
-    """Busca en las listas ya comprobadas de GitHub (sin preguntar a nadie)."""
-    from . import catalog
-    q = _norm(text).strip()
+def _catalog_rows():
+    """Todos los títulos de las listas de GitHub, sin repetir."""
     seen, out = set(), []
+    for name in catalog.NAMES:
+        for row in catalog.load(name) or []:
+            if isinstance(row, dict):
+                key = (row.get("media_type"), row.get("id"))
+                if key not in seen:
+                    seen.add(key)
+                    out.append(row)
+    return out
+
+
+def _outside(text, found, bg):
+    """Títulos que no están en las listas de GitHub pero sí en TMDB, solo los que tienen enlaces."""
+    from concurrent.futures import ThreadPoolExecutor
+    from . import availability
+
+    def ask(kind):
+        try:
+            return tmdb.search(kind, text)[0]
+        except TmdbError as exc:
+            kodiutil.log("Búsqueda en TMDB: %s" % exc)
+            return []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        answers = list(pool.map(ask, ("movie", "tv")))
+    have = {(r.get("media_type"), r.get("id")) for r in found}
+    inside = catalog.known_with_links()
+    listed, pending = [], []
+    for rows in answers:
+        new = [r for r in rows if (r.get("media_type"), r.get("id")) not in have]
+        if found:  # ya hay resultados: solo se añade lo que de verdad lleva esas palabras
+            new = [r for r in new if (r.get("vote_count") or 0) >= 20 and title_search.matches(r, text)]
+        # TMDB conoce otros nombres («Una nueva esperanza»): lo que ya está en la lista no se comprueba.
+        listed += [r for r in new if "%s:%s" % (r.get("media_type"), r.get("id")) in inside]
+        pending += [r for r in new if r not in listed][:OUTSIDE_EXTRA if found else OUTSIDE_MAX]
+    if pending:
+        bg.update(50, message="Comprobando enlaces de más títulos...")
+        torrent_finder.few_titles()
+    return listed + availability.filter_rows(pending)
+
+
+def _search(text):
+    """Busca en las listas de GitHub, luego en TMDB y, si no hay nada, admite erratas."""
     bg = xbmcgui.DialogProgressBG()
     bg.create(kodiutil.NAME, "Buscando...")
     try:
-        for name in catalog.NAMES:
-            for row in catalog.load(name) or []:
-                if not isinstance(row, dict) or (kind and row.get("media_type") != kind):
-                    continue
-                key = (row.get("media_type"), row.get("id"))
-                if key in seen:
-                    continue
-                names = " ".join(str(row.get(k) or "") for k in ("title", "name", "original_title", "original_name"))
-                if q and q in _norm(names):
-                    seen.add(key)
-                    out.append(row)
+        rows = _catalog_rows()
+        found = title_search.find(rows, text)
+        if not (found and title_search.is_title(found[0], text)):
+            # Si ya está justo el título buscado, no se hace esperar mirando fuera.
+            found += _outside(text, found, bg)
+        return found or title_search.find_similar(rows, text)
     finally:
         bg.close()
-    return out
 
 
 def search_results():
     text = p("q", "")
-    movies = _catalog_matches("movie", text)
-    shows = _catalog_matches("tv", text)
+    found = _search(text)
+    movies = [r for r in found if r.get("media_type") == "movie"]
+    shows = [r for r in found if r.get("media_type") == "tv"]
     if not movies and not shows:
         add_dir("No hay resultados para «%s»" % text, url(action="search_menu"), kodiutil.media("search"))
         return finish("files", cache=False, view=VIEW_BIG_LIST)
@@ -566,7 +598,7 @@ def search_results():
 
 def search_kind():
     kind, text, page = p("kind"), p("q", ""), p_int("page", 1)
-    rows = _catalog_matches(kind, text)
+    rows = [r for r in _search(text) if r.get("media_type") == kind]
     start = (page - 1) * PER_PAGE
     favs = kodi_favs.known_paths()
     if page > 1:
@@ -720,6 +752,7 @@ def _facts(meta, season=None, episode=None, ep_name=""):
     return "\n\n".join(lines)
 
 
+FAILED_MARK = "[COLOR red]No arrancó[/COLOR] · "
 SOURCE_ORDER = {"Torrentio": 0, "Peerflix": 1, "Telegram": 2}
 
 
@@ -760,12 +793,7 @@ def sources_screen(kind, tmdb_id, season=None, episode=None):
         except TmdbError:
             pass
 
-    bg = xbmcgui.DialogProgressBG()
-    bg.create(kodiutil.NAME, "Buscando enlaces de %s..." % title)
-    try:
-        torrents, tg_items, errors = gather(row, season, episode)
-    finally:
-        bg.close()
+    torrents, tg_items, errors, failed = _find_links(row, season, episode, "Buscando enlaces de %s..." % title)
 
     if season is None or (season == 1 and episode == 1):
         if torrents or tg_items or not errors:
@@ -783,7 +811,7 @@ def sources_screen(kind, tmdb_id, season=None, episode=None):
     if season is not None:
         heading = "%s · %dx%02d" % (title, season, episode)
     choices = _ordered_choices(tg_items, torrents)
-    entries = [(_tg_label(item) if t == "tg" else _torrent_label(item), "") for t, item in choices]
+
     def _n(count, one, many):
         return "%d %s" % (count, one if count == 1 else many)
 
@@ -815,21 +843,63 @@ def sources_screen(kind, tmdb_id, season=None, episode=None):
         if xbmcgui.Dialog().contextmenu(["Añadir a Favoritos de Kodi"]) == 0:
             kodi_favs.add(fav_title, fav_target, art.get("poster", ""))
 
-    idx = sources_window.choose(entries, props, context=add_fav)
-    if idx < 0:
-        return
-    t, item = choices[idx]
-    Ctx.params.update({"kind": kind, "id": str(tmdb_id),
-                       "s": "" if season is None else str(season), "e": "" if episode is None else str(episode)})
-    if t == "tg":
-        Ctx.params.update({"fid": str(item["file_id"]), "chat": str(item.get("chat_id") or 0),
-                           "msg": str(item.get("message_id") or 0), "size": str(item.get("size") or 0),
-                           "name": item.get("name") or ""})
-        play_tg()
-    else:
-        Ctx.params.update({"magnet": torrent_finder.magnet(item), "title": heading,
-                           "file": item.get("release") or "", "dead": "1" if item.get("dead") else ""})
-        play_torrent()
+    def ask(labels, start):
+        return sources_window.choose([(text, "") for text in labels], props, context=add_fav, start=start)
+
+    _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode, heading)
+
+
+def _find_links(row, season, episode, message):
+    """Enlaces de un título y los que ya fallaron: (torrents, telegram, errores, fallidos).
+
+    Se recuerdan unos minutos: si un enlace no va, la lista vuelve a salir al momento."""
+    key = resume.key_for(row["media_type"], row["id"], season, episode)
+    saved = link_memory.load(key, alldebrid.connected())
+    if saved:
+        kodiutil.log("Fuentes: lista recordada")
+        return saved["torrents"], saved["telegram"], [], set(saved["failed"])
+    bg = xbmcgui.DialogProgressBG()
+    bg.create(kodiutil.NAME, message)
+    try:
+        torrents, tg_items, errors = gather(row, season, episode)
+    finally:
+        bg.close()
+    if (torrents or tg_items) and not errors:
+        link_memory.save(key, alldebrid.connected(), torrents, tg_items)
+    return torrents, tg_items, errors, set()
+
+
+def _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode, label=None):
+    """Enseña los enlaces y reproduce el elegido. Si no arranca, vuelve a la misma lista con ese
+    enlace marcado y el cursor en el siguiente. El orden no cambia nunca."""
+    key = resume.key_for(kind, tmdb_id, season, episode)
+    start = 0
+    while True:
+        bad = [link_memory.link_id(t, item) in failed for t, item in choices]
+        if start == 0 and bad[0] and not all(bad):
+            start = bad.index(False)
+        labels = [(FAILED_MARK if bad[i] else "") + (_tg_label(item) if t == "tg" else _torrent_label(item))
+                  for i, (t, item) in enumerate(choices)]
+        idx = ask(labels, start)
+        if idx < 0:
+            return
+        t, item = choices[idx]
+        window = xbmcgui.getCurrentWindowId()
+        watcher = playback.Watcher()
+        if t == "tg":
+            sent = _play_tg_item(item, kind, tmdb_id, season, episode)
+        else:
+            sent = _play_magnet(torrent_finder.magnet(item), kind, tmdb_id, season, episode, label,
+                                item.get("release") or "", bool(item.get("dead")), watcher.token)
+        if sent and watcher.wait():
+            return
+        kodiutil.log("El enlace no ha arrancado: vuelvo a la lista")
+        resume.take_pending()
+        failed.add(link_memory.link_id(t, item))
+        link_memory.add_failed(key, link_memory.link_id(t, item))
+        if not playback.back_to(window, watcher.failed):
+            return  # el usuario ya se ha ido a otra pantalla: no se le interrumpe
+        start = idx + 1 if idx + 1 < len(choices) else idx
 
 
 # =============================================================== reproducción
@@ -859,22 +929,24 @@ def play_torrent():
     _play_magnet(p("magnet"), p("kind"), p("id"), _opt_int("s"), _opt_int("e"), p("title"), p("file", ""), bool(p("dead")))
 
 
-def _play_magnet(magnet, kind, tmdb_id, season, episode, label=None, filename="", dead=False):
-    """Reproduce con AllDebrid si está vinculado y ya tiene el torrent; si no, con Elementum."""
+def _play_magnet(magnet, kind, tmdb_id, season, episode, label=None, filename="", dead=False, token=None):
+    """Reproduce con AllDebrid si está vinculado y ya tiene el torrent; si no, con Elementum.
+
+    Devuelve False si no se ha podido ni intentar."""
     direct = _from_alldebrid(magnet, season, episode, filename, dead)
     if dead and not direct:
-        return  # sin peers, Elementum no puede con él (ya se ha avisado)
+        return False  # sin peers, Elementum no puede con él (ya se ha avisado)
     li, art, name = _play_item(kind, tmdb_id, season, episode, label)
     _start_point(kind, tmdb_id, season, episode, name, art)
     if not direct:
-        elementum_link.play(magnet, kind, tmdb_id, li, season, episode)
-        return
+        return elementum_link.play(magnet, kind, tmdb_id, li, season, episode, token)
     li.setPath(direct)
     li.setContentLookup(False)
     li.setProperty("IsPlayable", "true")
     # El servicio reconoce así el vídeo para guardar por dónde va (la dirección cambia cada vez).
     xbmcgui.Window(10000).setProperty("topiris_direct", direct)
     xbmc.Player().play(direct, li)
+    return True
 
 
 def _from_alldebrid(magnet, season, episode, filename, dead):
@@ -896,13 +968,15 @@ def _from_alldebrid(magnet, season, episode, filename, dead):
 
 
 def play_tg():
+    item = {"file_id": p("fid"), "chat_id": p("chat") or 0, "message_id": p("msg") or 0, "size": p("size") or 0, "name": p("name")}
+    _play_tg_item(item, p("kind"), p("id"), _opt_int("s"), _opt_int("e"))
+
+
+def _play_tg_item(item, kind, tmdb_id, season, episode):
     from .tg import remote
-    kind, tmdb_id = p("kind"), p("id")
-    season, episode = _opt_int("s"), _opt_int("e")
     if not remote.is_ready():
         kodiutil.ok("Telegram no está conectado. Conéctalo en Ajustes > Telegram.")
-        return
-    item = {"file_id": p("fid"), "chat_id": p("chat") or 0, "message_id": p("msg") or 0, "size": p("size") or 0, "name": p("name")}
+        return False
     stream = remote.stream_url(item)
     li, art, name = _play_item(kind, tmdb_id, season, episode)
     _start_point(kind, tmdb_id, season, episode, name, art)
@@ -911,6 +985,7 @@ def play_tg():
     li.setProperty("IsPlayable", "true")
     kodiutil.log("Telegram stream -> %s" % stream)
     xbmc.Player().play(stream, li)
+    return True
 
 
 def pick_and_play():
@@ -921,28 +996,15 @@ def pick_and_play():
         row = tmdb.details(kind, tmdb_id)
     except TmdbError as exc:
         return kodiutil.notify(str(exc), error=True)
-    bg = xbmcgui.DialogProgressBG()
-    bg.create(kodiutil.NAME, "Buscando fuentes...")
-    try:
-        torrents, tg_items, errors = gather(row, season, episode)
-    finally:
-        bg.close()
+    torrents, tg_items, _, failed = _find_links(row, season, episode, "Buscando fuentes...")
     choices = _ordered_choices(tg_items, torrents)
     if not choices:
         return kodiutil.notify("No hay fuentes con peers", ms=4000)
-    labels = [_tg_label(x) if t == "tg" else _torrent_label(x) for t, x in choices]
-    idx = xbmcgui.Dialog().select("%s · elige fuente" % kodiutil.NAME, labels)
-    if idx < 0:
-        return
-    t, item = choices[idx]
-    if t == "torrent":
-        _play_magnet(torrent_finder.magnet(item), kind, tmdb_id, season, episode,
-                     filename=item.get("release") or "", dead=bool(item.get("dead")))
-    else:
-        Ctx.params.update({"fid": item["file_id"], "chat": item.get("chat_id"), "msg": item.get("message_id"),
-                           "size": item.get("size"), "name": item.get("name"),
-                           "s": season, "e": episode})
-        play_tg()
+
+    def ask(labels, start):
+        return xbmcgui.Dialog().select("%s · elige fuente" % kodiutil.NAME, labels, preselect=start)
+
+    _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode)
 
 
 # =============================================================== acciones sueltas

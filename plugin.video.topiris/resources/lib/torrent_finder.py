@@ -306,6 +306,13 @@ def _quick_streams(provider, base, kind, imdb_id, season, episode):
     raise RateLimited(provider)
 
 
+def few_titles():
+    """Para comprobar solo unos pocos títulos (la búsqueda): Peerflix sin pausas y de tres en tres.
+    Cada pantalla de Iris es un proceso aparte, así que no afecta a las listas grandes."""
+    _LIMITS["Peerflix"] = threading.BoundedSemaphore(3)
+    _MIN_GAP["Peerflix"] = 0.0
+
+
 def reset_limits():
     """Nueva ronda de comprobaciones: se vuelve a preguntar a los que ya cumplieron su descanso."""
     with _COOL_LOCK:

@@ -19,6 +19,7 @@ class SourcesWindow(xbmcgui.WindowXMLDialog):
         self.entries = kwargs.get("entries") or []      # [(label, detalle)]
         self.props = kwargs.get("props") or {}
         self.context = kwargs.get("context")            # función sin argumentos (Favoritos)
+        self.start = kwargs.get("start") or 0           # enlace en el que empieza el cursor
         self.choice = -1
 
     def onInit(self):
@@ -31,6 +32,8 @@ class SourcesWindow(xbmcgui.WindowXMLDialog):
             li = xbmcgui.ListItem(label, detail or "")
             items.append(li)
         control.addItems(items)
+        if self.start:
+            control.selectItem(self.start)
         self.setFocusId(LIST_ID)
 
     def onClick(self, control_id):
@@ -46,10 +49,10 @@ class SourcesWindow(xbmcgui.WindowXMLDialog):
             self.context()
 
 
-def choose(entries, props, context=None):
+def choose(entries, props, context=None, start=0):
     """Muestra la ficha y devuelve el índice elegido (-1 si se sale con Atrás)."""
     win = SourcesWindow(XML, kodiutil.addon().getAddonInfo("path"), "Default", "1080i",
-                        entries=entries, props=props, context=context)
+                        entries=entries, props=props, context=context, start=start)
     home = xbmcgui.Window(10000)
     home.setProperty("topiris_dialog", "1")  # el servicio sabe que seguimos dentro de Iris
     try:

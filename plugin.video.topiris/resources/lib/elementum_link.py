@@ -23,7 +23,7 @@ def ensure_installed():
     return False
 
 
-def build_url(magnet, kind, tmdb_id, season=None, episode=None):
+def build_url(magnet, kind, tmdb_id, season=None, episode=None, token=None):
     params = [("uri", magnet)]
     if kind == "tv" and season is not None and episode is not None:
         params += [("type", "episode"), ("show", str(tmdb_id)), ("season", str(season)), ("episode", str(episode)), ("tmdb", str(tmdb_id))]
@@ -31,13 +31,15 @@ def build_url(magnet, kind, tmdb_id, season=None, episode=None):
         params += [("type", "movie"), ("tmdb", str(tmdb_id))]
     # La reanudación la gestiona Iris; así Elementum no pregunta por su cuenta.
     params.append(("doresume", "false"))
+    if token:
+        params.append(("resolution_token", token))  # Elementum avisa con esto si no arranca (ver playback.py)
     return "plugin://%s/play?%s" % (ELEMENTUM, urllib.parse.urlencode(params, quote_via=urllib.parse.quote))
 
 
-def play(magnet, kind, tmdb_id, listitem=None, season=None, episode=None):
+def play(magnet, kind, tmdb_id, listitem=None, season=None, episode=None, token=None):
     if not ensure_installed():
         return False
-    url = build_url(magnet, kind, tmdb_id, season, episode)
+    url = build_url(magnet, kind, tmdb_id, season, episode, token)
     kodiutil.log("Elementum -> %s" % url[:200])
     try:
         if listitem is not None:

@@ -46,6 +46,9 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 | `…/resources/lib/navigator.py` | Menús, listas, ficha de enlaces, rutas (`dispatch`) |
 | `…/resources/lib/catalog.py` | Descarga las listas ya comprobadas de GitHub (rama `catalogo`) |
 | `…/resources/lib/availability.py` | Comprobación en el momento (solo si no hay lista de GitHub y en búsquedas) |
+| `…/resources/lib/title_search.py` | Buscador por palabras (sin Kodi; pruebas en `tests/test_buscador.py`) |
+| `…/resources/lib/link_memory.py` | Enlaces del último título (15 min) y cuáles no arrancaron |
+| `…/resources/lib/playback.py` | ¿Ha arrancado el vídeo? y espera a que Kodi quede libre |
 | `…/resources/lib/torrent_finder.py` | Torrentio/Peerflix: búsqueda, límite 2 por calidad, control de 429 |
 | `…/resources/lib/alldebrid.py` | AllDebrid: vinculación por código y enlace directo |
 | `…/resources/lib/resume.py` | Puntos de reanudación y marcas de visto (`resume.json` y su copia) |
@@ -70,10 +73,12 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 **Estado a 15/12/2026 (lo deja Claude):**
 - **Estable:** Iris **1.2.9** (release `v1.2.9`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
-- **Última beta:** 1.2.9~beta1 (ya incluida en la 1.2.9). La siguiente beta será **1.3.0~beta1**.
+- **Última beta:** **1.3.0~beta1** (buscador, vuelta a la lista de enlaces y título de Series). Falta la prueba del usuario.
+- **Propuesto y sin hacer (puntos 4 a 7 de las mejoras):** comprobar series más allá del 1x01, no esperar tanto a Telegram, que el siguiente capítulo recuerde fuente y calidad, y marcar los capítulos sin estrenar.
 - **Sin trabajo en curso.**
 - **Pendiente de probar por el usuario:** AllDebrid con su cuenta real; favoritos y sesión de Telegram en la VontarX4 y la Mibox.
 - **Fallo visto, sin tocar:** en este PC con Windows no se guarda la copia de la sesión de Telegram al arrancar (`td.binlog`, «Permission denied»). No se ha comprobado en Android.
+- **Elementum no arranca en este PC (ajeno a Iris, sin tocar):** su `.lockfile` es del 12/12 y apunta a un número de proceso que ahora usa Windows (`vmcompute.exe`); el motor sale con «Acceso denegado».
 - **Bloqueado por el usuario:** vistas, botones y orden de fuentes ya aprobados no se cambian. Lo nuevo se prueba antes en beta.
 - **En pausa (el usuario dijo «ahora no»):** series turcas con el motor de Alfa, Comet, MediaFusion y TorrentClaw.
 - **Sin seguimiento en git, no son de Claude, no subir ni borrar:** `navigator.py` y `screenshot_*.png` en la raíz.
@@ -120,6 +125,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **1.3.0~beta1** (Claude, 15/12/2026, aprobado por el usuario): (1) buscador por palabras, sin importar guiones, signos ni «2»/«II»/«dos», con erratas si no sale nada (`title_search.py`). (2) Lo que no está en las listas se busca en TMDB y sale si tiene enlaces; si el título exacto ya está en la lista, no se mira fuera (para no hacer esperar). (3) Si un enlace no arranca vuelve la misma lista, marcado «No arrancó» y con el cursor en el siguiente; el orden no cambia (`navigator._choose_until_it_plays`, `link_memory.py`, `playback.py`). Elementum avisa del fallo con `resolution_token` (visto en la 0.1.120; con versiones que no lo admitan solo se recuerda la lista). **No quitar la espera de `playback._kodi_is_free()`:** sin ella Kodi se cierra («two concurrent busydialogs»). (4) Título «Series · …» en año y género. Otros archivos: `elementum_link.py`, `sources_window.py`, `torrent_finder.py` (`few_titles()`), `tests/test_buscador.py`. Probado en el Kodi del PC: fallos reales de Elementum, y vídeo roto y vídeo bueno con un servidor simulado. **Sin probar:** torrent real de principio a fin, Telegram, AllDebrid, la VontarX4 y la Mibox.
 - **1.2.9** publicada como estable (Claude, 15/12/2026, pedido por el usuario): igual que 1.2.9~beta1.
 - **1.2.9~beta1** (Claude, 15/12/2026, pedido por el usuario): imágenes propias, hechas por el usuario, para cinco géneros de Películas: Suspense (`53.png`), Romance (`10749.png`), Historia (`36.png`), Música (`10402.png`) y Película de TV (`10770.png`), en `resources/media/genres/`, 512 × 512 con fondo transparente. No cambia el código. Ya no queda ningún género de Películas ni de Series con el icono genérico. Comprobado en pantalla en el Kodi del PC.
 - **1.2.8** publicada como estable (Claude, 15/12/2026, pedido por el usuario): igual que 1.2.8~beta2. AllDebrid probado solo con un servidor simulado; falta la prueba con la cuenta real.
