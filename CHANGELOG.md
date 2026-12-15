@@ -1,5 +1,13 @@
 # Cambios de Iris
 
+## 1.2.6
+Publicada desde las betas 1.2.6~beta1 a beta5:
+- Telegram: copia de seguridad de la sesión, que se restaura al arrancar sin pedir teléfono ni código. Ajustes muestra el estado de Telegram y solo ofrece conectar cuando no hay conexión.
+- Series y películas a medias: copia de seguridad de los puntos de reanudación.
+- Torrentio y Peerflix: un mismo torrent sale una sola vez.
+- Favoritos: pulsación larga pregunta antes de añadir; las películas guardadas abren la ficha de enlaces; las series se pueden guardar por temporada.
+- Pruebas automáticas del add-on (sin Kodi).
+
 ## 1.2.6~beta5
 - Pulsación larga de OK en la ficha de enlaces: pregunta antes de añadir a Favoritos (ya no añade directamente).
 - Favoritos de película: al abrirlos se muestra la ficha de enlaces para elegir el enlace (antes volvía al menú principal).
