@@ -1,5 +1,11 @@
 # Cambios de Iris
 
+## 1.2.8
+Publicada desde las betas 1.2.8~beta1 y beta2:
+- AllDebrid (opcional): se vincula en Ajustes → AllDebrid con un código en alldebrid.com/pin. Si AllDebrid tiene el torrent, se reproduce directo; si no, sigue con Elementum. Sin vincular, Iris funciona igual que antes.
+- Iris continúa siempre donde lo dejaste, sin preguntar. Desaparece «Reproducción» de Ajustes.
+- Lo ya visto conserva su marca aunque se vuelva a ver.
+
 ## 1.2.8~beta2
 - Ajustes: desaparece «Reproducción». Iris continúa siempre donde lo dejaste, sin preguntar.
 - Lo ya visto conserva su marca aunque se vuelva a ver (antes se perdía al pasar un minuto). Solo la quita «Marcar como no visto».
