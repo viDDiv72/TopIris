@@ -25,12 +25,13 @@ El usuario habla en castellano y quiere respuestas en castellano, con lenguaje s
 Add-on de vídeo para Kodi (antes «Top Iris»; el usuario lo renombró a **Iris** en todas partes menos en GitHub). Hecho desde cero con código propio.
 
 - Catálogo y fichas: TMDB en español.
-- Enlaces: **Torrentio**, **Peerflix** (torrents, se reproducen con Elementum) y **Telegram** (sesión TDLib del usuario).
-- Solo enlaces con peers y calidades 4K, 1080p y 720p.
+- Enlaces: **Torrentio**, **Peerflix** (torrents) y **Telegram** (sesión TDLib del usuario).
+- Los torrents se reproducen con Elementum. Si el usuario ha vinculado **AllDebrid** (opcional), se prueba primero ahí y, si no lo tiene, sigue Elementum.
+- Solo enlaces con peers y calidades 4K, 1080p y 720p. Excepción: con AllDebrid vinculado, los torrents sin peers salen al final de la lista.
 - De cada fuente y calidad quedan **2 enlaces como máximo** (los de más peers). Cada enlace va por separado, con su fuente delante.
-- Menú principal: **Películas, Estrenos, Series, Buscar película o serie, Seguir viendo**. Los Ajustes están en la pulsación larga.
+- Menú principal: **Películas, Estrenos, Series, Buscar película o serie**. Los Ajustes (solo Telegram y AllDebrid) están en la pulsación larga.
 - Listas de **200 pósters por página**, con flechas «« Anterior» y «Siguiente »» al final.
-- Seguir viendo y reanudación propias; capítulos vistos marcados; pulsación larga = Favoritos de Kodi.
+- Reanudación propia: continúa siempre donde se dejó, sin preguntar. Películas y capítulos vistos quedan marcados. La pantalla «Seguir viendo» (`action=continue`) sigue en el código, pero ningún menú la abre desde la 1.2.3; pulsación larga = Favoritos de Kodi.
 - Al volver a entrar en el add-on se empieza siempre por el menú principal.
 
 Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kodi 20.1 (canal Beta).
@@ -46,12 +47,16 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 | `…/resources/lib/catalog.py` | Descarga las listas ya comprobadas de GitHub (rama `catalogo`) |
 | `…/resources/lib/availability.py` | Comprobación en el momento (solo si no hay lista de GitHub y en búsquedas) |
 | `…/resources/lib/torrent_finder.py` | Torrentio/Peerflix: búsqueda, límite 2 por calidad, control de 429 |
+| `…/resources/lib/alldebrid.py` | AllDebrid: vinculación por código y enlace directo |
+| `…/resources/lib/resume.py` | Puntos de reanudación y marcas de visto (`resume.json` y su copia) |
+| `…/resources/lib/kodi_favs.py` | Favoritos de Kodi |
 | `…/resources/lib/tg/` | Telegram (TDLib, servidor local 127.0.0.1:38755) |
 | `…/resources/lib/keys.py` | Claves TMDB/Telegram **del usuario, públicas a propósito** (decisión suya) |
-| `…/service.py` | Servicio: Telegram, reanudación, descarga de listas de GitHub cada 2 h |
+| `…/service.py` | Servicio: Telegram, reanudación, mira cada 30 min si hay listas nuevas en GitHub |
 | `…/resources/skins/Default/1080i/topiris-sources.xml` | Ventana de enlaces (izquierda) con póster y sinopsis (derecha) |
-| `…/resources/media/` | Iconos de sección (el principal es `iris_logo.png` en la raíz del plugin, el fondo `iris_fanart.jpg`; `siguiente.png`, `anterior.png`) |
+| `…/resources/media/` | Iconos de sección (el principal es `iris_logo2.png` en la raíz del plugin, el fondo `iris_fanart.jpg`; `siguiente.png`, `anterior.png`) |
 | `repository.topiris/`, `repository.topiris.beta/` | Repositorios Kodi Estable y Beta |
+| `tests/` | Pruebas automáticas sin Kodi (el CI no las ejecuta: hay que lanzarlas a mano) |
 | `tools/build_repo.py` | Genera los canales del repositorio Kodi (lo usa el CI) |
 | `tools/build_catalog.py` | Caché diaria de títulos con enlaces (lo usa `catalog.yml`) |
 | `.github/workflows/ci.yml` | Comprueba, publica Pages (Estable y Beta) y crea la release |
@@ -63,17 +68,15 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
-**Estado a 11/12/2026 (lo deja Claude):**
-- **1.2.8~beta2** (Claude, 15/12/2026, pedido por el usuario): fuera la categoría «Reproducción» de Ajustes (`resume_mode` y `clear_progress`); `resume.start_for()` sustituye a `ask_start()` y continúa siempre donde se dejó. La marca de visto ya no se pierde al volver a ver algo; `service.py` decide el siguiente capítulo por la posición real, no por la marca. Archivos: `resume.py`, `navigator.py`, `service.py`, `settings.xml`, `tests/test_iris.py`. Probado en Kodi del PC.
-- **1.2.8~beta1** (Claude, 15/12/2026, aprobado por el usuario): AllDebrid opcional. Nuevo `resources/lib/alldebrid.py` (vinculación por código PIN; la clave se guarda en `alldebrid.json` de los datos del add-on, nunca en el repositorio ni en el registro). `navigator.py` (`_play_magnet`: AllDebrid primero, Elementum después), `torrent_finder.find(with_dead=…)` (torrents sin peers al final, solo si está vinculado; `has_links()` no cambia), `service.py` (reconoce el enlace directo por la propiedad `topiris_direct`), `settings.xml` (categoría AllDebrid) y `tests/test_alldebrid.py`. Si AllDebrid no tiene el torrent, se quita de la cuenta solo lo recién añadido. Probado en Kodi del PC con un servidor simulado; **falta probar con la cuenta real del usuario**.
-- **Estable:** Iris **1.2.5** (release `v1.2.5`, publicada). Repositorio estable en 1.0.3.
-- **Última beta:** 1.2.5~beta4 (ya incluida en la 1.2.5). La siguiente beta será **1.2.6~beta1**.
-- **Sin trabajo en curso.** Pendiente de comprobar en Kodi por el usuario: encabezado «Series · Nombre» y «Películas · valor» (beta22); «Por año» de películas en Muro de iconos.
-- **En pausa:** búsqueda de series turcas con el motor de Alfa (laboratorio en la carpeta temporal, no es parte del add-on). Alldebrid: sin decidir.
-- **Icono `repository.topiris` y `repository.topiris.beta`:** en 1.0.3, con el icono nuevo.
-- **1.2.5~beta2** (Claude, 11/12/2026, aprobado por el usuario; confirmado de nuevo en el chat el 11/12): todas las secciones de Películas, Series y Estrenos pasan a Lista ampliada fija (`VIEW_BIG_LIST`), incluidos los submenús «Por año» y «Por género» y las listas de género, búsqueda, listas en vivo y «Seguir viendo». Los episodios no cambian (muro de información). Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Probado en Kodi local:** archivos de beta2 copiados al add-on de este PC, `navigator.py` ya usa `VIEW_BIG_LIST` en todas las secciones en alcance y los episodios siguen en `VIEW_INFO_WALL`. Commit y push a main hechos. Cerrado.
-- **1.2.5~beta4** (Claude, 11/12/2026, pedido por el usuario): «Todas» en Películas y en Series pasa a Lista (`VIEW_LIST`). Estrenos y el resto de vistas no cambian. Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Pendiente: probar en Kodi local.**
-- **1.2.5~beta3** (Claude, 11/12/2026, aprobado por el usuario): «Por año» y «Por género» pasan a Muro de iconos (`VIEW_ICON_WALL`) en Películas y Series. El resto de vistas no cambia: Lista ampliada en catálogos, géneros, búsqueda, listas en vivo y «Seguir viendo»; Muro de información en episodios. Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. Commit y push hechos (fbc7bec). **Pendiente: probar en Kodi local** (comprobar Por año y Por género en muro de iconos en Películas y Series).
+**Estado a 15/12/2026 (lo deja Claude):**
+- **Estable:** Iris **1.2.8** (release `v1.2.8`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
+- **Última beta:** 1.2.8~beta2 (ya incluida en la 1.2.8). La siguiente beta será **1.2.9~beta1**.
+- **Sin trabajo en curso.**
+- **Pendiente de probar por el usuario:** AllDebrid con su cuenta real; favoritos y sesión de Telegram en la VontarX4 y la Mibox.
+- **Fallo visto, sin tocar:** en este PC con Windows no se guarda la copia de la sesión de Telegram al arrancar (`td.binlog`, «Permission denied»). No se ha comprobado en Android.
+- **Bloqueado por el usuario:** vistas, botones y orden de fuentes ya aprobados no se cambian. Lo nuevo se prueba antes en beta.
+- **En pausa (el usuario dijo «ahora no»):** series turcas con el motor de Alfa, Comet, MediaFusion y TorrentClaw.
+- **Sin seguimiento en git, no son de Claude, no subir ni borrar:** `navigator.py` y `screenshot_*.png` en la raíz.
 
 ---
 
@@ -104,7 +107,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 - Telegram no se usa en comprobaciones masivas (FLOOD_WAIT).
 
 **Pruebas en este PC**
-- No hay Python instalado en Windows: la sintaxis la comprueba el CI (`python tools/build_repo.py --check`).
+- Python 3.8 en `%LOCALAPPDATA%\Programs\Python\Python38\python.exe`. Desde TopIris: `python -B -m unittest discover -s tests` y `python -B tools/build_repo.py --check`.
+- Para abrir una ficha directamente: `action=open_sources&kind=movie&id=…` o `kind=episode&id=…&s=…&e=…` (con `kind=tv` se trata como película y no salen enlaces).
 - Kodi JSON-RPC en TCP 127.0.0.1:9090; EventServer UDP 9777 para órdenes («builtins»).
 - Si se copian archivos al Kodi a mano, hay que lanzar `UpdateLocalAddons` para que Kodi relea nombre, versión e icono.
 
@@ -116,8 +120,10 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
-- **Catálogo: Estrenos por fecha de España** (Claude, 15/12/2026, aprobado por el usuario): `tools/build_catalog.py` ordena Estrenos por la última llegada a España (primera vez en cines o primera vez en plataformas, lo más reciente), guarda esa fecha en `state.json` (`es`) y busca también los estrenos españoles. Sin reposiciones (máx. 2 años). Películas y Series no cambian de orden. No lleva versión: va en la rama `catalogo`. Pruebas: `tests/test_catalogo.py`.
 - **1.2.8** publicada como estable (Claude, 15/12/2026, pedido por el usuario): igual que 1.2.8~beta2. AllDebrid probado solo con un servidor simulado; falta la prueba con la cuenta real.
+- **1.2.8~beta2** (Claude, 15/12/2026, pedido por el usuario): fuera la categoría «Reproducción» de Ajustes (`resume_mode` y `clear_progress`); `resume.start_for()` sustituye a `ask_start()` y continúa siempre donde se dejó. La marca de visto ya no se pierde al volver a ver algo; `service.py` decide el siguiente capítulo por la posición real, no por la marca. Archivos: `resume.py`, `navigator.py`, `service.py`, `settings.xml`, `tests/test_iris.py`. Probado en Kodi del PC.
+- **1.2.8~beta1** (Claude, 15/12/2026, aprobado por el usuario): AllDebrid opcional. Nuevo `resources/lib/alldebrid.py` (vinculación por código PIN; la clave se guarda en `alldebrid.json` de los datos del add-on, nunca en el repositorio ni en el registro). `navigator.py` (`_play_magnet`: AllDebrid primero, Elementum después), `torrent_finder.find(with_dead=…)` (torrents sin peers al final, solo si está vinculado; `has_links()` no cambia), `service.py` (reconoce el enlace directo por la propiedad `topiris_direct`), `settings.xml` (categoría AllDebrid) y `tests/test_alldebrid.py`. Si AllDebrid no tiene el torrent, se quita de la cuenta solo lo recién añadido. Probado en Kodi del PC con un servidor simulado; **falta probar con la cuenta real del usuario**.
+- **Catálogo: Estrenos por fecha de España** (Claude, 15/12/2026, aprobado por el usuario): `tools/build_catalog.py` ordena Estrenos por la última llegada a España (primera vez en cines o primera vez en plataformas, lo más reciente), guarda esa fecha en `state.json` (`es`) y busca también los estrenos españoles. Sin reposiciones (máx. 2 años). Películas y Series no cambian de orden. No lleva versión: va en la rama `catalogo`. Pruebas: `tests/test_catalogo.py`.
 - **1.2.7** publicada como estable (Claude, 15/12/2026): el usuario confirmó en el PC que los favoritos funcionan. Pendiente comprobarlo en la VontarX4 y la Mibox.
 - **1.2.7~beta1** (Claude, 15/12/2026, pedido por el usuario): corrige los favoritos, que en la 1.2.6 seguían fallando. Causa 1: el menú de Kodi guarda la ruta sin `fav=1` y `_came_from_outside()` la mandaba al menú principal; ahora se reconoce con `kodi_favs.has_params()` (carpetas) y las fichas de película/capítulo se abren con `action=open_sources`. Causa 2: `WatchedEpisodes=0` en una temporada hace que Kodi recorra sus capítulos al abrir el menú contextual; **no volver a poner `WatchedEpisodes` a 0 ni `UnWatchedEpisodes`**. Probado en el Kodi del PC con favoritos reales. Archivos: `resources/lib/navigator.py`, `resources/lib/kodi_favs.py`, `tests/test_iris.py`. **Pendiente: prueba del usuario y de las cajas antes de publicar estable.**
 - **1.2.6** publicada como estable (Claude, 15/12/2026, pedido por el usuario): incluye las betas 1.2.6~beta1 a beta5. Archivos: `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Pendiente: comprobar en la VontarX4 y la Mibox** (copia de Telegram, favoritos por temporada).
@@ -128,7 +134,9 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 - **1.2.6~beta2** (Claude, 12/12/2026, aprobado por el usuario): Ajustes → Telegram muestra «Estado de Telegram» (activado / sesión guardada / conectando / error). Lo escribe `service.py` en `tg_status` cada vez que cambia. Archivos: `service.py`, `resources/settings.xml`, `addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Pendiente: probar en Kodi.**
 - **1.2.6~beta1** (Claude, 12/12/2026, aprobado por el usuario): copia de seguridad de la sesión de Telegram (`telegram_backup`) con restauración al arrancar, copia de `resume.json` (`resume_backup.json`) y registro de diagnóstico. Sin claves visibles en Ajustes. Causa observada en la VontarX4: la sesión de Telegram se perdió con la actualización a 1.2.5 (carpeta `telegram/db` recreada a las 23:38, pidió teléfono y código). Archivos: `tg/engine.py`, `resume.py`, `navigator.py` (usa `resume._all()` y `resume._write()`), `addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Pendiente: probar en la VontarX4 y la Mibox.**
 - **1.2.5** publicada como estable (Claude, 11/12/2026, pedido por el usuario): incluye las betas 1.2.5~beta1 a beta4. «Todas» en Películas y Series en Lista, confirmado en Kodi por el usuario. Archivos: `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`.
-
+- **1.2.5~beta4** (Claude, 11/12/2026, pedido por el usuario): «Todas» en Películas y en Series pasa a Lista (`VIEW_LIST`). Estrenos y el resto de vistas no cambian. Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Pendiente: probar en Kodi local.**
+- **1.2.5~beta3** (Claude, 11/12/2026, aprobado por el usuario): «Por año» y «Por género» pasan a Muro de iconos (`VIEW_ICON_WALL`) en Películas y Series. El resto de vistas no cambia: Lista ampliada en catálogos, géneros, búsqueda, listas en vivo y «Seguir viendo»; Muro de información en episodios. Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. Commit y push hechos (fbc7bec). **Pendiente: probar en Kodi local** (comprobar Por año y Por género en muro de iconos en Películas y Series).
+- **1.2.5~beta2** (Claude, 11/12/2026, aprobado por el usuario; confirmado de nuevo en el chat el 11/12): todas las secciones de Películas, Series y Estrenos pasan a Lista ampliada fija (`VIEW_BIG_LIST`), incluidos los submenús «Por año» y «Por género» y las listas de género, búsqueda, listas en vivo y «Seguir viendo». Los episodios no cambian (muro de información). Archivos: `plugin.video.topiris/resources/lib/navigator.py`, `plugin.video.topiris/addon.xml`, `CHANGELOG.md`, `AGENT_SYNC.md`. **Probado en Kodi local:** archivos de beta2 copiados al add-on de este PC, `navigator.py` ya usa `VIEW_BIG_LIST` en todas las secciones en alcance y los episodios siguen en `VIEW_INFO_WALL`. Commit y push a main hechos. Cerrado.
 - **1.2.5~beta1** (Claude, 11/12/2026, aprobado por el usuario): nuevo icono principal de Iris en Kodi (`iris_logo2.png`). Solo cambia el icono del addon; fanart e imágenes internas intocados. **Probado en Kodi local:** la versión 1.2.5~beta1 se instaló correctamente y se verificó visualmente el nuevo icono (perro con bobina). Se comprobó por logs y JSON-RPC (puerto 9090 TCP). Todo OK. Archivos: `iris_logo2.png`, `addon.xml`, `kodiutil.py`, `build_repo.py`, `CHANGELOG.md`.
 - **Prueba de paginación en Kodi real** (Claude, 09/12/2026, 1.2.3~beta6): Películas, Estrenos y Series: «Siguiente» abre la página 2, «« Anterior» vuelve a la 1 y el botón atrás vuelve a la página anterior. No se cambió código.
 - **1.2.3 publicada como estable** (Claude, 09/12/2026): aprobado por el usuario tras la beta8. Versión del add-on en `addon.xml` pasa de `1.2.3~beta8` a `1.2.3`. El repositorio estable no incluye el repositorio beta.
