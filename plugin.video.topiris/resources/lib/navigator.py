@@ -10,7 +10,7 @@ import xbmcgui
 import xbmcplugin
 
 from . import catalog, catalog_tmdb as tmdb
-from . import alldebrid, elementum_link, kodi_favs, kodiutil, link_memory, playback, resume, title_search, torrent_finder
+from . import alldebrid, elementum_link, kodi_favs, kodiutil, link_memory, next_link, playback, resume, title_search, torrent_finder
 from .catalog_tmdb import TmdbError
 
 BASE = "plugin://%s/" % kodiutil.ADDON_ID
@@ -869,10 +869,10 @@ def _find_links(row, season, episode, message):
     return torrents, tg_items, errors, set()
 
 
-def _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode, label=None):
+def _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode, label=None, first=-1):
     """Enseña los enlaces y reproduce el elegido. Si no arranca, vuelve a la misma lista con ese
     enlace marcado y el cursor en el siguiente; si lo cancela el usuario, sin marca y en el mismo.
-    El orden no cambia nunca."""
+    El orden no cambia nunca. `first` es el enlace que se reproduce sin preguntar (siguiente capítulo)."""
     key = resume.key_for(kind, tmdb_id, season, episode)
     start = 0
     while True:
@@ -881,10 +881,11 @@ def _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode,
             start = bad.index(False)
         labels = [(FAILED_MARK if bad[i] else "") + (_tg_label(item) if t == "tg" else _torrent_label(item))
                   for i, (t, item) in enumerate(choices)]
-        idx = ask(labels, start)
+        idx, first = first if first >= 0 else ask(labels, start), -1
         if idx < 0:
             return
         t, item = choices[idx]
+        next_link.remember(t, item)
         window = xbmcgui.getCurrentWindowId()
         watcher = playback.Watcher()
         if t == "tg":
@@ -895,6 +896,8 @@ def _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode,
         if sent and watcher.wait():
             return
         resume.take_pending()
+        if t != "tg":
+            elementum_link.stop_download(torrent_finder.magnet(item))
         if watcher.cancelled:
             kodiutil.log("Enlace cancelado por el usuario: vuelvo a la lista")
         else:
@@ -1002,13 +1005,23 @@ def pick_and_play():
         return kodiutil.notify(str(exc), error=True)
     torrents, tg_items, _, failed = _find_links(row, season, episode, "Buscando fuentes...")
     choices = _ordered_choices(tg_items, torrents)
+    auto = p("auto") == "1"  # ha terminado un capítulo: el siguiente se reproduce solo
+    name = "%dx%02d" % (season, episode) if season is not None and episode is not None else ""
     if not choices:
-        return kodiutil.notify("No hay fuentes con peers", ms=4000)
+        return kodiutil.notify("Siguiente capítulo %s: no hay enlaces" % name if auto else "No hay fuentes con peers", ms=5000)
 
     def ask(labels, start):
         return xbmcgui.Dialog().select("%s · elige fuente" % kodiutil.NAME, labels, preselect=start)
 
-    _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode)
+    first = -1
+    if auto:
+        first = next_link.pick(choices, failed)
+        # Elementum puede estar preguntando algo al acabar el vídeo, o el usuario haber puesto otro.
+        if not playback.kodi_is_free() or xbmc.Player().isPlayingVideo():
+            return
+        if first >= 0:
+            kodiutil.notify("Siguiente capítulo: %s" % name, ms=5000)
+    _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode, first=first)
 
 
 # =============================================================== acciones sueltas

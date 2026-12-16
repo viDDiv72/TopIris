@@ -1,5 +1,9 @@
 # Cambios de Iris
 
+## 1.3.0~beta3
+- Torrents: si Elementum se cansa de esperar (2 minutos) o lo cancelas, se para y se borra esa descarga, y vuelve la lista de enlaces. Antes seguía descargando aunque ya no se podía ver. Lo que ya tuvieras tú en Elementum no se toca.
+- Series: al terminar un capítulo, el siguiente se reproduce solo, con el enlace más parecido al que estabas viendo (mismo torrent, fuente y calidad). Si no arranca, sale la lista. Si lo paras tú en los créditos, solo sale la lista, como antes.
+
 ## 1.3.0~beta2
 - Enlaces: si cancelas con Atrás mientras un enlace está cargando, vuelve la lista en unos segundos, con el cursor en ese enlace y sin marcarlo (antes la lista no volvía).
 

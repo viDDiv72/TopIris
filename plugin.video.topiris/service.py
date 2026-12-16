@@ -29,6 +29,18 @@ def warm_lists(monitor):
     except Exception as exc:
         kodiutil.log("Catálogo: fallo al descargar (%s)" % exc)
 
+
+class EndWatcher(xbmc.Player):
+    """Distingue un vídeo que ha llegado solo al final de uno que ha parado el usuario."""
+
+    def __init__(self):
+        super(EndWatcher, self).__init__()
+        self.ended_at = 0
+
+    def onPlayBackEnded(self):
+        self.ended_at = time.time()
+
+
 class ResumeTracker(object):
     """Sigue el vídeo que lanzó Iris: salta al punto guardado y anota la posición."""
 
@@ -99,8 +111,12 @@ class ResumeTracker(object):
         self.last_save = time.time()
 
 
-def play_next(key):
-    """Al terminar un capítulo: elige fuente para el siguiente, o avisa si la serie ha acabado."""
+def play_next(key, player):
+    """Al terminar un capítulo reproduce el siguiente, o avisa si la serie ha acabado.
+
+    Si lo ha parado el usuario en los créditos, solo le enseña los enlaces del siguiente."""
+    xbmc.sleep(1500)  # el aviso de «fin» de Kodi puede llegar un poco después
+    auto = {"auto": 1} if time.time() - player.ended_at < 10 else {}
     from resources.lib import catalog_tmdb as tmdb
     from resources.lib.navigator import url
     try:
@@ -118,7 +134,7 @@ def play_next(key):
     else:
         kodiutil.notify("Serie finalizada: %s" % tmdb.title_of(show), ms=6000)
         return
-    xbmc.executebuiltin("RunPlugin(%s)" % url(action="pick", kind="tv", id=tv_id, season=nxt[0], episode=nxt[1]))
+    xbmc.executebuiltin("RunPlugin(%s)" % url(action="pick", kind="tv", id=tv_id, season=nxt[0], episode=nxt[1], **auto))
 
 
 def hide_parent_folder():
@@ -166,7 +182,7 @@ def update_tg_status(last):
 
 def main():
     monitor = xbmc.Monitor()
-    player = xbmc.Player()
+    player = EndWatcher()
     server = LocalServer()
     if not server.start():
         return
@@ -218,7 +234,7 @@ def main():
             kodiutil.log("Reanudación: error %s" % exc)
         if tracker.finished:
             key, tracker.finished = tracker.finished, None
-            threading.Thread(target=play_next, args=(key,), daemon=True).start()
+            threading.Thread(target=play_next, args=(key, player), daemon=True).start()
         if marker in current:
             playing_tg, idle_since = True, None
         elif playing_tg:

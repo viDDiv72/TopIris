@@ -9,7 +9,7 @@ import xbmcgui
 # Elementum (0.1.120) deja aquí «failed» si el torrent no arranca o el usuario lo cancela.
 ELEMENTUM_STATUS = "plugin.video.elementum.resolution_status."
 CANCEL_WAIT = 3  # segundos sin rueda de espera, sin avisos y sin vídeo: el usuario ha cancelado
-MAX_WAIT = 300  # versiones antiguas de Elementum no avisan: se deja de esperar sin molestar
+MAX_WAIT = 900  # Elementum se rinde al doble de su ajuste «buffer_timeout» (2 minutos si no se ha tocado)
 
 
 class Watcher(xbmc.Player):
@@ -74,7 +74,7 @@ def _busy():
         or xbmc.getCondVisibility("Window.IsActive(busydialognocancel)")
 
 
-def _kodi_is_free(player_error):
+def kodi_is_free(player_error=False):
     """Espera a que Kodi no tenga ningún aviso ni rueda de espera abiertos (1 segundo seguido).
 
     Imprescindible: si se manda otro vídeo con el aviso «Reproducción abortada» o la rueda del
@@ -97,7 +97,7 @@ def _kodi_is_free(player_error):
 
 def back_to(window, player_error=False):
     """True si se puede volver a enseñar la lista: Kodi libre y el usuario en la misma pantalla."""
-    if not _kodi_is_free(player_error):
+    if not kodi_is_free(player_error):
         return False
     return xbmcgui.getCurrentWindowId() == window \
         and not xbmcgui.Window(10000).getProperty("topiris_dialog")  # y no ha abierto otra ficha
