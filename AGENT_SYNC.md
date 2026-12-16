@@ -20,6 +20,40 @@ El usuario habla en castellano y quiere respuestas en castellano, con lenguaje s
 
 ---
 
+## 1 bis. LO QUE YA FUNCIONA NO SE TOCA (orden del usuario, 16/12/2026)
+
+**Lo que ya funciona tiene que funcionar siempre.** El usuario no quiere que mejorar una cosa rompa otra que ya iba bien. Vale para todos los agentes.
+
+**Antes de cambiar código**
+1. Mira si tu cambio toca algo de la tabla, aunque sea de rebote (los archivos se comparten: `navigator.py`, `service.py` y `playback.py` afectan a casi todo).
+2. Si lo toca, **para y pide permiso al usuario**, explicando qué podría dejar de funcionar. Sin su «sí», no se cambia.
+3. No limpies, simplifiques ni reescribas código que funciona «de paso». Cambia solo lo necesario.
+
+**Antes de publicar cualquier versión (también las betas)**
+1. Pasan todas las pruebas: `python -B -m unittest discover -s tests`. **Está prohibido borrar o aflojar una prueba para que pase.**
+2. Repite en Kodi, de verdad, lo de la tabla que use los archivos que has tocado, no solo lo nuevo.
+3. Cada arreglo lleva su prueba automática siempre que se pueda, para que no vuelva a romperse.
+4. Lo que no hayas probado, dilo y apúntalo. No digas que algo funciona sin haberlo visto.
+
+| Bloqueado: tiene que seguir exactamente así | Dónde está | Cuidado con |
+|---|---|---|
+| Vistas de cada lista, menú principal, botones «« Anterior» y «Siguiente »», botón atrás | `navigator.py` | Las vistas son fijas, el usuario no las cambia |
+| Orden de enlaces: Torrentio, Peerflix, Telegram; 2 por calidad; solo 4K, 1080p y 720p | `navigator._ordered_choices`, `torrent_finder.py` | El orden no cambia tampoco al fallar un enlace |
+| Imágenes de géneros y carpetas | `resources/media/` | Si cambia una imagen, nombre de archivo nuevo |
+| Favoritos de Kodi con la pulsación larga, y volver bien al salir de ellos | `kodi_favs.py`, `navigator.py`, `service.py` | Propiedades `topiris_*` de la ventana Home |
+| Continuar donde se dejó, sin preguntar, y marcas de visto que no se pierden | `resume.py`, `service.py` | `resume.json` y su copia son datos del usuario |
+| Telegram (probado por el usuario) | `tg/`, `service.py` | Sus claves no se enseñan en Ajustes |
+| AllDebrid (probado por el usuario con su cuenta) | `alldebrid.py`, `navigator._play_magnet` | Primero AllDebrid, luego Elementum. La clave, nunca en el repositorio ni en el registro |
+| Buscador por palabras, erratas y títulos de fuera de las listas | `title_search.py`, `navigator._search` | Si el título exacto ya está, no se mira fuera (hace esperar) |
+| Si un enlace no arranca, vuelve la lista con «No arrancó» y el cursor en el siguiente | `navigator._choose_until_it_plays`, `playback.py`, `link_memory.py` | **No quitar `playback.kodi_is_free()`**: sin ella Kodi se cierra |
+| Si se cancela con Atrás, vuelve la lista en el mismo enlace | `playback.Watcher.wait` | No bajar `CANCEL_WAIT`: una caja lenta parecería cancelar |
+| Al saltar el «time out» de Elementum se para y borra la descarga, y vuelve la lista | `elementum_link.stop_download` | Hay que cancelar su ventana **y** borrar el torrent. Nunca borrar los que no metió Iris |
+| Al terminar un capítulo se reproduce solo el siguiente; si se para en los créditos, sale la lista | `service.EndWatcher`, `service.play_next`, `next_link.py` | No volver a dejarlo solo en la lista: el usuario lo ha pedido dos veces |
+
+Cuando el usuario apruebe algo nuevo y pase a estable, añádelo a esta tabla.
+
+---
+
 ## 2. Qué es Iris
 
 Add-on de vídeo para Kodi (antes «Top Iris»; el usuario lo renombró a **Iris** en todas partes menos en GitHub). Hecho desde cero con código propio.
@@ -71,15 +105,15 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
-**Estado a 15/12/2026 (lo deja Claude):**
-- **Estable:** Iris **1.2.9** (release `v1.2.9`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
-- **Última beta:** **1.3.0~beta3** (buscador, vuelta a la lista de enlaces, parar descargas atascadas, siguiente capítulo automático y título de Series). El usuario ha probado Telegram y AllDebrid con su cuenta en la beta2: funcionan. Falta la prueba del usuario.
+**Estado a 16/12/2026 (lo deja Claude):**
+- **Estable:** Iris **1.3.0** (release `v1.3.0`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
+- **Última beta:** 1.3.0~beta3 (ya incluida en la 1.3.0). La siguiente beta será **1.3.1~beta1**.
 - **Propuesto y sin hacer (puntos 4 a 7 de las mejoras):** comprobar series más allá del 1x01, no esperar tanto a Telegram, y marcar los capítulos sin estrenar.
 - **Sin trabajo en curso.**
-- **Pendiente de probar por el usuario:** AllDebrid con su cuenta real; favoritos y sesión de Telegram en la VontarX4 y la Mibox.
+- **Pendiente de probar por el usuario:** siguiente capítulo automático con Telegram y con AllDebrid; favoritos y sesión de Telegram en la VontarX4 y la Mibox.
 - **Fallo visto, sin tocar:** en este PC con Windows no se guarda la copia de la sesión de Telegram al arrancar (`td.binlog`, «Permission denied»). No se ha comprobado en Android.
 - **Elementum en este PC (arreglado el 15/12/2026, con OK del usuario):** no arrancaba porque su `.lockfile` apuntaba a un número de proceso que ahora usa Windows. Se renombró a `.lockfile.viejo` (en los datos de Elementum) y al reiniciar Kodi el motor funciona.
-- **Bloqueado por el usuario:** vistas, botones y orden de fuentes ya aprobados no se cambian. Lo nuevo se prueba antes en beta.
+- **Bloqueado por el usuario:** todo lo de la tabla de la sección 1 bis. Lo nuevo se prueba antes en beta.
 - **En pausa (el usuario dijo «ahora no»):** series turcas con el motor de Alfa, Comet, MediaFusion y TorrentClaw.
 - **Sin seguimiento en git, no son de Claude, no subir ni borrar:** `navigator.py` y `screenshot_*.png` en la raíz.
 
@@ -125,6 +159,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **1.3.0** publicada como estable (Claude, 16/12/2026, pedido por el usuario): igual que 1.3.0~beta3. Nueva sección 1 bis (lo que funciona no se toca) y archivos `AGENTS.md` y `CLAUDE.md`, que mandan leer este.
 - **1.3.0~beta3** (Claude, 16/12/2026, pedido por el usuario): (1) `elementum_link.stop_download()`: el script de Elementum se rinde al doble de `buffer_timeout` (120 s) pero su motor sigue descargando con su ventana de carga abierta. Ahora, si el enlace no llega a verse, Iris pulsa «Cancelar» en esa ventana (`SendClick(10101,10)`, imprescindible: con solo borrar el torrent la ventana se queda) y borra el torrent por la API (`/torrents/delete/<hash>?files=true`). Solo borra los que metió Iris (`elementum_torrents.json`). `MAX_WAIT` pasa a 900 s. (2) Siguiente capítulo: antes solo abría la lista; ahora, si el vídeo llega solo al final (`service.EndWatcher`), `pick` con `auto=1` reproduce el enlace más parecido (`next_link.py`); si lo para el usuario en los créditos, sale la lista como antes. `kodi_is_free()` (antes `_kodi_is_free`) también se usa aquí: no quitar. Nuevo `tests/test_siguiente.py`. Probado en el Kodi del PC con torrents reales: atasco (pausando el torrent), reintento del mismo enlace, 1x02→1x03→1x04 solos, parar en los créditos y cancelar. **Sin probar:** siguiente capítulo con Telegram y AllDebrid, la VontarX4 y la Mibox.
 - **1.3.0~beta2** (Claude, 16/12/2026, aprobado por el usuario): al cancelar con Atrás mientras carga, vuelve la lista con el cursor en el mismo enlace y sin marca. `playback.Watcher.wait()`: si la rueda de espera ha salido y lleva `CANCEL_WAIT` (3 s) cerrada, sin vídeo ni avisos, `cancelled = True`; `navigator._choose_until_it_plays` lo distingue del fallo. Nuevo `tests/test_cancelar.py`. Probado en el Kodi del PC: cancelar (vuelve unos 8-9 s después, porque Kodi tarda 5 s en cortar Elementum), cancelar y elegir otro torrent real (se ve), vídeo roto y vídeo que tarda 16 s en abrir (simulados). Límite de Elementum: si tras cancelar se elige enseguida el mismo enlace, lo rechaza una vez y sale «No arrancó». **Sin probar:** Telegram, AllDebrid, la VontarX4 y la Mibox.
 - **1.3.0~beta1** (Claude, 15/12/2026, aprobado por el usuario): (1) buscador por palabras, sin importar guiones, signos ni «2»/«II»/«dos», con erratas si no sale nada (`title_search.py`). (2) Lo que no está en las listas se busca en TMDB y sale si tiene enlaces; si el título exacto ya está en la lista, no se mira fuera (para no hacer esperar). (3) Si un enlace no arranca vuelve la misma lista, marcado «No arrancó» y con el cursor en el siguiente; el orden no cambia (`navigator._choose_until_it_plays`, `link_memory.py`, `playback.py`). Elementum avisa del fallo con `resolution_token` (visto en la 0.1.120; con versiones que no lo admitan solo se recuerda la lista). **No quitar la espera de `playback._kodi_is_free()`:** sin ella Kodi se cierra («two concurrent busydialogs»). (4) Título «Series · …» en año y género. Otros archivos: `elementum_link.py`, `sources_window.py`, `torrent_finder.py` (`few_titles()`), `tests/test_buscador.py`. Probado en el Kodi del PC: fallos reales de Elementum, y vídeo roto y vídeo bueno con un servidor simulado. Con torrents reales (15 y 16/12/2026): un enlace que no arranca vuelve a la lista al minuto, otro arrancó en 8 s, y parar el vídeo y reabrir la lista recordada van bien. **Corregido en la beta2:** si se cancelaba con Atrás mientras cargaba, la lista no volvía (Kodi corta el script de Elementum y no llega el aviso `failed`; `Watcher.wait()` esperaba hasta 300 s). **Sin probar:** Telegram, AllDebrid, la VontarX4 y la Mibox.

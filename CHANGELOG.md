@@ -1,5 +1,14 @@
 # Cambios de Iris
 
+## 1.3.0
+Publicada desde las betas 1.3.0~beta1 a beta3:
+- Buscar: encuentra los títulos por palabras sueltas, sin importar guiones, signos ni «2», «II» o «dos», y admite pequeñas erratas. También busca en TMDB lo que no está en la lista de Iris.
+- Enlaces: si un enlace no arranca, vuelve la misma lista con ese enlace marcado «No arrancó» y el cursor en el siguiente. Si lo cancelas con Atrás, también vuelve.
+- Enlaces: la lista de un título se recuerda 15 minutos, así al volver a entrar sale al momento.
+- Torrents: si Elementum se cansa de esperar, se para y se borra esa descarga. Lo que ya tuvieras tú en Elementum no se toca.
+- Series: al terminar un capítulo, el siguiente se reproduce solo. Si lo paras tú en los créditos, sale la lista de enlaces.
+- Series → Por año y Por género: arriba pone «Series · …».
+
 ## 1.3.0~beta3
 - Torrents: si Elementum se cansa de esperar (2 minutos) o lo cancelas, se para y se borra esa descarga, y vuelve la lista de enlaces. Antes seguía descargando aunque ya no se podía ver. Lo que ya tuvieras tú en Elementum no se toca.
 - Series: al terminar un capítulo, el siguiente se reproduce solo, con el enlace más parecido al que estabas viendo (mismo torrent, fuente y calidad). Si no arranca, sale la lista. Si lo paras tú en los créditos, solo sale la lista, como antes.
