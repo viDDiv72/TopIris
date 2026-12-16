@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.3.0~beta2
+- Enlaces: si cancelas con Atrás mientras un enlace está cargando, vuelve la lista en unos segundos, con el cursor en ese enlace y sin marcarlo (antes la lista no volvía).
+
 ## 1.3.0~beta1
 - Buscar: encuentra los títulos por palabras sueltas. Ya no importan los guiones, los signos ni el orden, y «2», «II» y «dos» son lo mismo. Si no sale nada, admite pequeñas erratas.
 - Buscar: los títulos que no están en la lista de Iris se buscan también en TMDB, y salen si tienen enlaces.

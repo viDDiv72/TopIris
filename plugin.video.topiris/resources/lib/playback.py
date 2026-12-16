@@ -8,6 +8,7 @@ import xbmcgui
 
 # Elementum (0.1.120) deja aquí «failed» si el torrent no arranca o el usuario lo cancela.
 ELEMENTUM_STATUS = "plugin.video.elementum.resolution_status."
+CANCEL_WAIT = 3  # segundos sin rueda de espera, sin avisos y sin vídeo: el usuario ha cancelado
 MAX_WAIT = 300  # versiones antiguas de Elementum no avisan: se deja de esperar sin molestar
 
 
@@ -20,6 +21,7 @@ class Watcher(xbmc.Player):
         self.opened = False
         self.started = False
         self.failed = False
+        self.cancelled = False
 
     def onPlayBackStarted(self):
         self.opened = True
@@ -37,9 +39,13 @@ class Watcher(xbmc.Player):
     onPlayBackEnded = onPlayBackStopped
 
     def wait(self):
-        """False si el enlace no ha arrancado; True si ya se ve (o si no se sabe)."""
+        """False si el enlace no ha arrancado; True si ya se ve (o si no se sabe).
+
+        Si lo ha cancelado el usuario con Atrás, devuelve False y deja `cancelled` a True: Kodi corta
+        entonces el script de Elementum y el aviso «failed» no llega nunca."""
         monitor, home, prop = xbmc.Monitor(), xbmcgui.Window(10000), ELEMENTUM_STATUS + self.token
         end = time.time() + MAX_WAIT
+        loading, idle_since = False, None
         while time.time() < end:
             if self.started:
                 return True
@@ -48,9 +54,24 @@ class Watcher(xbmc.Player):
             if home.getProperty(prop) == "failed":
                 home.clearProperty(prop)
                 return False
+            if _busy():
+                loading, idle_since = True, None
+            elif not loading or self.opened or xbmc.getCondVisibility("Player.HasMedia") \
+                    or xbmc.getCondVisibility("System.HasActiveModalDialog"):
+                idle_since = None
+            elif idle_since is None:
+                idle_since = time.time()
+            elif time.time() - idle_since >= CANCEL_WAIT:
+                self.cancelled = True
+                return False
             if monitor.waitForAbort(0.3):
                 return True
         return True
+
+
+def _busy():
+    return xbmc.getCondVisibility("Window.IsActive(busydialog)") \
+        or xbmc.getCondVisibility("Window.IsActive(busydialognocancel)")
 
 
 def _kodi_is_free(player_error):

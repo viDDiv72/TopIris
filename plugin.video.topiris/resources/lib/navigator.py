@@ -871,7 +871,8 @@ def _find_links(row, season, episode, message):
 
 def _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode, label=None):
     """Enseña los enlaces y reproduce el elegido. Si no arranca, vuelve a la misma lista con ese
-    enlace marcado y el cursor en el siguiente. El orden no cambia nunca."""
+    enlace marcado y el cursor en el siguiente; si lo cancela el usuario, sin marca y en el mismo.
+    El orden no cambia nunca."""
     key = resume.key_for(kind, tmdb_id, season, episode)
     start = 0
     while True:
@@ -893,13 +894,16 @@ def _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode,
                                 item.get("release") or "", bool(item.get("dead")), watcher.token)
         if sent and watcher.wait():
             return
-        kodiutil.log("El enlace no ha arrancado: vuelvo a la lista")
         resume.take_pending()
-        failed.add(link_memory.link_id(t, item))
-        link_memory.add_failed(key, link_memory.link_id(t, item))
+        if watcher.cancelled:
+            kodiutil.log("Enlace cancelado por el usuario: vuelvo a la lista")
+        else:
+            kodiutil.log("El enlace no ha arrancado: vuelvo a la lista")
+            failed.add(link_memory.link_id(t, item))
+            link_memory.add_failed(key, link_memory.link_id(t, item))
         if not playback.back_to(window, watcher.failed):
             return  # el usuario ya se ha ido a otra pantalla: no se le interrumpe
-        start = idx + 1 if idx + 1 < len(choices) else idx
+        start = idx if watcher.cancelled or idx + 1 == len(choices) else idx + 1
 
 
 # =============================================================== reproducción
