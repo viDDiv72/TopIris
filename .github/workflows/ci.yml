@@ -1,5 +1,6 @@
 # CI de Iris
-#  - Cada push y cada PR: comprueba sintaxis Python, XML y número de versión.
+#  - Cada push y cada PR: comprueba sintaxis Python, XML y número de versión, y pasa
+#    las pruebas de tests/. Si falla alguna, no se publica nada.
 #  - Push a main: genera los dos canales del repositorio Kodi y los publica en
 #    GitHub Pages:
 #      https://viddiv72.github.io/TopIris/       Estable (última versión publicada)
@@ -41,6 +42,8 @@ jobs:
           python-version: '3.12'
       - name: Comprobaciones
         run: python tools/build_repo.py --check
+      - name: Pruebas (lo que ya funciona tiene que seguir funcionando)
+        run: python -B -m unittest discover -s tests -v
       - name: Versión
         id: ver
         run: |

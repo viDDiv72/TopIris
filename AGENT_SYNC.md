@@ -30,7 +30,7 @@ El usuario habla en castellano y quiere respuestas en castellano, con lenguaje s
 3. No limpies, simplifiques ni reescribas código que funciona «de paso». Cambia solo lo necesario.
 
 **Antes de publicar cualquier versión (también las betas)**
-1. Pasan todas las pruebas: `python -B -m unittest discover -s tests`. **Está prohibido borrar o aflojar una prueba para que pase.**
+1. Pasan todas las pruebas: `python -B -m unittest discover -s tests`. **Está prohibido borrar o aflojar una prueba para que pase.** Desde el 16/12/2026 GitHub también las pasa (`ci.yml`) y, si falla una, no publica nada. No quites ese control.
 2. Repite en Kodi, de verdad, lo de la tabla que use los archivos que has tocado, no solo lo nuevo.
 3. Cada arreglo lleva su prueba automática siempre que se pueda, para que no vuelva a romperse.
 4. Lo que no hayas probado, dilo y apúntalo. No digas que algo funciona sin haberlo visto.
@@ -93,7 +93,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 | `…/resources/skins/Default/1080i/topiris-sources.xml` | Ventana de enlaces (izquierda) con póster y sinopsis (derecha) |
 | `…/resources/media/` | Iconos de sección (el principal es `iris_logo2.png` en la raíz del plugin, el fondo `iris_fanart.jpg`; `siguiente.png`, `anterior.png`) |
 | `repository.topiris/`, `repository.topiris.beta/` | Repositorios Kodi Estable y Beta |
-| `tests/` | Pruebas automáticas sin Kodi (el CI no las ejecuta: hay que lanzarlas a mano) |
+| `tests/` | Pruebas automáticas sin Kodi (el CI las pasa en cada subida y, si falla una, no publica) |
 | `tools/build_repo.py` | Genera los canales del repositorio Kodi (lo usa el CI) |
 | `tools/build_catalog.py` | Caché diaria de títulos con enlaces (lo usa `catalog.yml`) |
 | `.github/workflows/ci.yml` | Comprueba, publica Pages (Estable y Beta) y crea la release |
@@ -159,6 +159,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **Control en GitHub** (Claude, 16/12/2026, aprobado por el usuario): `ci.yml` pasa las pruebas de `tests/` antes de generar y publicar el repositorio. No cambia el add-on, así que no lleva versión.
 - **1.3.0** publicada como estable (Claude, 16/12/2026, pedido por el usuario): igual que 1.3.0~beta3. Nueva sección 1 bis (lo que funciona no se toca) y archivos `AGENTS.md` y `CLAUDE.md`, que mandan leer este.
 - **1.3.0~beta3** (Claude, 16/12/2026, pedido por el usuario): (1) `elementum_link.stop_download()`: el script de Elementum se rinde al doble de `buffer_timeout` (120 s) pero su motor sigue descargando con su ventana de carga abierta. Ahora, si el enlace no llega a verse, Iris pulsa «Cancelar» en esa ventana (`SendClick(10101,10)`, imprescindible: con solo borrar el torrent la ventana se queda) y borra el torrent por la API (`/torrents/delete/<hash>?files=true`). Solo borra los que metió Iris (`elementum_torrents.json`). `MAX_WAIT` pasa a 900 s. (2) Siguiente capítulo: antes solo abría la lista; ahora, si el vídeo llega solo al final (`service.EndWatcher`), `pick` con `auto=1` reproduce el enlace más parecido (`next_link.py`); si lo para el usuario en los créditos, sale la lista como antes. `kodi_is_free()` (antes `_kodi_is_free`) también se usa aquí: no quitar. Nuevo `tests/test_siguiente.py`. Probado en el Kodi del PC con torrents reales: atasco (pausando el torrent), reintento del mismo enlace, 1x02→1x03→1x04 solos, parar en los créditos y cancelar. **Sin probar:** siguiente capítulo con Telegram y AllDebrid, la VontarX4 y la Mibox.
 - **1.3.0~beta2** (Claude, 16/12/2026, aprobado por el usuario): al cancelar con Atrás mientras carga, vuelve la lista con el cursor en el mismo enlace y sin marca. `playback.Watcher.wait()`: si la rueda de espera ha salido y lleva `CANCEL_WAIT` (3 s) cerrada, sin vídeo ni avisos, `cancelled = True`; `navigator._choose_until_it_plays` lo distingue del fallo. Nuevo `tests/test_cancelar.py`. Probado en el Kodi del PC: cancelar (vuelve unos 8-9 s después, porque Kodi tarda 5 s en cortar Elementum), cancelar y elegir otro torrent real (se ve), vídeo roto y vídeo que tarda 16 s en abrir (simulados). Límite de Elementum: si tras cancelar se elige enseguida el mismo enlace, lo rechaza una vez y sale «No arrancó». **Sin probar:** Telegram, AllDebrid, la VontarX4 y la Mibox.
