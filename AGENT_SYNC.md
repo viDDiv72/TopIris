@@ -37,7 +37,8 @@ El usuario habla en castellano y quiere respuestas en castellano, con lenguaje s
 
 | Bloqueado: tiene que seguir exactamente así | Dónde está | Cuidado con |
 |---|---|---|
-| Vistas de cada lista, menú principal, botones «« Anterior» y «Siguiente »», botón atrás | `navigator.py` | Las vistas son fijas, el usuario no las cambia |
+| **Vistas de cada lista y ventana de enlaces: no se cambian nunca, salvo que el usuario lo pida explícitamente.** Ni proponerlo de paso ni como efecto de otro cambio | `navigator.py` (`finish(view=…)`), `skins/` | Lo vigila `tests/test_vistas.py`: si falla, deshaz tu cambio, no edites la prueba |
+| Menú principal, botones «« Anterior» y «Siguiente »», botón atrás | `navigator.py` | El orden y los textos también están aprobados |
 | Orden de enlaces: Torrentio, Peerflix, Telegram; 2 por calidad; solo 4K, 1080p y 720p | `navigator._ordered_choices`, `torrent_finder.py` | El orden no cambia tampoco al fallar un enlace |
 | Imágenes de géneros y carpetas | `resources/media/` | Si cambia una imagen, nombre de archivo nuevo |
 | Favoritos de Kodi con la pulsación larga, y volver bien al salir de ellos | `kodi_favs.py`, `navigator.py`, `service.py` | Propiedades `topiris_*` de la ventana Home |
@@ -159,6 +160,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 ## 6. Historial (lo último arriba)
 
+- **Vistas bloqueadas** (Claude, 16/12/2026, pedido por el usuario): «las vistas tampoco tienen que cambiar, a no ser que lo pida explícitamente». Norma en la sección 1 bis y nueva prueba `tests/test_vistas.py`, que impide publicar si cambia alguna. No cambia el add-on, así que no lleva versión.
 - **Control en GitHub** (Claude, 16/12/2026, aprobado por el usuario): `ci.yml` pasa las pruebas de `tests/` antes de generar y publicar el repositorio. No cambia el add-on, así que no lleva versión.
 - **1.3.0** publicada como estable (Claude, 16/12/2026, pedido por el usuario): igual que 1.3.0~beta3. Nueva sección 1 bis (lo que funciona no se toca) y archivos `AGENTS.md` y `CLAUDE.md`, que mandan leer este.
 - **1.3.0~beta3** (Claude, 16/12/2026, pedido por el usuario): (1) `elementum_link.stop_download()`: el script de Elementum se rinde al doble de `buffer_timeout` (120 s) pero su motor sigue descargando con su ventana de carga abierta. Ahora, si el enlace no llega a verse, Iris pulsa «Cancelar» en esa ventana (`SendClick(10101,10)`, imprescindible: con solo borrar el torrent la ventana se queda) y borra el torrent por la API (`/torrents/delete/<hash>?files=true`). Solo borra los que metió Iris (`elementum_torrents.json`). `MAX_WAIT` pasa a 900 s. (2) Siguiente capítulo: antes solo abría la lista; ahora, si el vídeo llega solo al final (`service.EndWatcher`), `pick` con `auto=1` reproduce el enlace más parecido (`next_link.py`); si lo para el usuario en los créditos, sale la lista como antes. `kodi_is_free()` (antes `_kodi_is_free`) también se usa aquí: no quitar. Nuevo `tests/test_siguiente.py`. Probado en el Kodi del PC con torrents reales: atasco (pausando el torrent), reintento del mismo enlace, 1x02→1x03→1x04 solos, parar en los créditos y cancelar. **Sin probar:** siguiente capítulo con Telegram y AllDebrid, la VontarX4 y la Mibox.
