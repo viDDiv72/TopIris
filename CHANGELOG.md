@@ -1,5 +1,16 @@
 # Cambios de Iris
 
+## 1.3.1
+Publicada desde las betas 1.3.1~beta1 a beta3:
+- Películas: ponen «(vista)» o «(a medias · quedan 35 min)».
+- Capítulos: los que están a medias dicen cuántos minutos quedan.
+- Series: en las listas pone «vas por el 2x05», y al entrar en una empezada sale arriba «» Continuar: 2x06».
+- Capítulos sin estrenar en gris, con su fecha.
+- A falta de 1 minuto sale un aviso con «Ver ahora» y «Seguir viendo». Si no se toca, el siguiente se pone solo al terminar.
+- La ventana que sale al parar en los créditos pone «Siguiente capítulo · serie 1x05 · elige enlace».
+- Al parar un torrent, la lista de detrás ya no se queda vacía o a medias.
+- Vistas: en aparatos lentos (Mibox) se ponen igual que en los demás, también al volver atrás.
+
 ## 1.3.1~beta3
 - Al parar un torrent, la lista de detrás ya no se queda vacía o a medias: si le faltan filas, se vuelve a cargar sola en unos segundos.
 

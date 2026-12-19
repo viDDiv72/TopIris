@@ -52,6 +52,11 @@ El usuario habla en castellano y quiere respuestas en castellano, con lenguaje s
 | Al terminar un capítulo se reproduce solo el siguiente; si se para en los créditos, sale la lista | `service.EndWatcher`, `service.play_next`, `next_link.py` | No volver a dejarlo solo en la lista: el usuario lo ha pedido dos veces |
 | La ventana del siguiente capítulo pone claramente «Siguiente capítulo · serie 1x05 · elige enlace» | `navigator.pick_and_play` (parámetro `next=1` que pone `service.play_next`) | Pedido por el usuario. Desde TMDb Helper (sin `next`) el título no cambia. Lo vigila `tests/test_vista_lenta.py` |
 | Las vistas se ponen igual en todos los aparatos, también en los lentos y al volver atrás | `navigator._set_view` | **No volver a poner la vista nada más mandar la lista**: en la Mibox llegaba a la pantalla anterior y salía muro. Lo vigila `tests/test_vista_lenta.py` |
+| Textos y colores: «(vista)»/«(visto)» en verde, «(a medias · quedan N min)» en dorado, «vas por el 2x05» en azul | `navigator._progress_text`, `resume.py` | Aprobados sobre una maqueta. Lo vigila `tests/test_progreso.py` |
+| Primera fila «» Continuar: 2x06» al entrar en una serie empezada | `navigator._add_continue` | No usar «▶»: la letra de Kodi no lo tiene y sale un cuadrado |
+| Capítulos sin estrenar en gris y con fecha; al pulsarlos no se buscan enlaces | `episodes.py`, `navigator.show_episodes` | Sin fecha en TMDB se tratan como estrenados |
+| Aviso a falta de 1 minuto con «Ver ahora» y «Seguir viendo»; si no se toca, el siguiente se pone solo al terminar | `next_notice.py`, `topiris-next.xml`, `service.py` | No sale en películas ni en el último capítulo |
+| Al parar un vídeo la lista de detrás queda entera | `list_guard.py`, `navigator._add_item` | Toda fila pasa por `_add_item()`, o recargaría sin motivo. Lo vigila `tests/test_lista_completa.py` |
 
 Cuando el usuario apruebe algo nuevo y pase a estable, añádelo a esta tabla.
 
@@ -109,8 +114,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
 **Estado a 16/12/2026 (lo deja Claude):**
-- **Estable:** Iris **1.3.0** (release `v1.3.0`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
-- **Última beta:** 1.3.1~beta3 (la lista ya no se queda vacía al parar un torrent). La siguiente será **1.3.1~beta4**.
+- **Estable:** Iris **1.3.1** (release `v1.3.1`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
+- **Última beta:** 1.3.1~beta3 (ya es la estable 1.3.1). La siguiente será **1.3.2~beta1**.
 - **Cierres de Kodi, vigilar:** Kodi 20.1 se cerró dos veces en las pruebas del 19/12/2026 (una con la 1.3.0 y otra con la beta2), las dos mientras recargaba la lista tras parar un torrent. Lo más probable es que sea la misma doble carga (ver historial de la beta3), pero no está demostrado: Iris repara la lista, no evita la doble carga.
 - **Propuesto y sin hacer (puntos 4 a 7 de las mejoras):** comprobar series más allá del 1x01, no esperar tanto a Telegram, (marcar los capítulos sin estrenar ya está en la 1.3.1~beta2).
 - **Sin trabajo en curso.**
@@ -162,6 +167,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 ---
 
 ## 6. Historial (lo último arriba)
+
+- **1.3.1** publicada como estable (Claude, 19/12/2026, pedido por el usuario): mismo código que 1.3.1~beta3. Lo nuevo queda en la tabla de la sección 1 bis. **Sin probar al publicarla:** Telegram y AllDebrid con esta versión, la VontarX4 y la Mibox.
 
 - **1.3.1~beta3** (Claude, 19/12/2026, aprobado por el usuario): lista vacía o a medias al parar un torrent. **Causa** (vista con el registro detallado de Kodi): al parar, Kodi carga la lista de detrás al volver del vídeo y otra vez unas décimas después; si las dos cargas se pisan, quedan menos filas (0, 1, 2, 3 o 7 en vez de 6). Iris no pide ninguna de las dos; con un vídeo local no se vio el fallo. **Arreglo:** `navigator._add_item()` cuenta las filas, `finish()` las apunta en la propiedad `topiris_list` y `list_guard.ListGuard` (lo lanza `service.py` al parar cualquier vídeo) compara con `Container.NumItems` cuando no hay menús ni cargas en marcha; si no cuadra 3 veces seguidas pide `Container.Refresh` (máximo 3). Toda fila nueva tiene que pasar por `_add_item()`, nunca por `xbmcplugin.addDirectoryItem` directo, o recargaría sin motivo. Nuevo `tests/test_lista_completa.py` (6 pruebas). Probado en el Kodi del PC con torrents reales: 50 paradas (28 en temporadas, 8 en capítulos, 14 en los créditos con el menú del siguiente encima), 11 listas incompletas, todas arregladas solas y ningún cierre. **Sin probar:** Telegram, AllDebrid, la VontarX4 y la Mibox.
 
