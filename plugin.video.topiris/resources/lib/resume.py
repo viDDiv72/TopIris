@@ -50,6 +50,7 @@ def save(key, pos, total, extra=None):
         entry.update({"pos": 0.0, "watched": True})
     # Volver a ver algo no le quita la marca de visto (solo «Marcar como no visto»).
     entry.setdefault("watched", False)
+    entry.pop("manual", None)
     data[key] = entry
     _write(data)
     return entry
@@ -60,7 +61,7 @@ def mark(key, watched, extra=None):
     data = _all()
     entry = data.get(key) or {}
     entry.update(extra or {})
-    entry.update({"watched": bool(watched), "pos": 0.0, "ts": time.time()})
+    entry.update({"watched": bool(watched), "pos": 0.0, "ts": time.time(), "manual": True})
     entry.setdefault("total", 0.0)
     data[key] = entry
     _write(data)
@@ -86,6 +87,38 @@ def in_progress():
 def resumable(entry):
     return bool(entry) and entry.get("pos", 0) >= MIN_SECONDS \
         and entry.get("total", 0) > 0 and entry["pos"] < entry["total"] * WATCHED_RATIO
+
+
+def left_text(entry):
+    """«quedan 35 min», «quedan 1 h 20 min»."""
+    minutes = max(1, int((entry["total"] - entry["pos"] + 59) // 60))
+    if minutes == 1:
+        return "queda 1 min"
+    hours, rest = divmod(minutes, 60)
+    parts = (["%d h" % hours] if hours else []) + (["%d min" % rest] if rest else [])
+    return ("queda " if minutes == 60 else "quedan ") + " ".join(parts)
+
+
+def last_episode(tmdb_id):
+    """(temporada, capítulo, datos) por donde va el usuario en una serie, o None.
+
+    Manda lo último que ha reproducido. Lo marcado a mano solo cuenta si va más adelante y es
+    posterior: marcar un capítulo suelto del principio no le hace retroceder."""
+    prefix, played, marked = "tv:%s:" % tmdb_id, None, []
+    for key, entry in _all().items():
+        if not key.startswith(prefix) or not (is_watched(entry) or resumable(entry)):
+            continue
+        try:
+            row = tuple(int(x) for x in key[len(prefix):].split(":")) + (entry,)
+        except ValueError:
+            continue
+        if entry.get("manual") or not entry.get("total"):
+            marked.append(row)
+        elif played is None or entry.get("ts", 0) > played[2].get("ts", 0):
+            played = row
+    if played:
+        marked = [r for r in marked if r[:2] > played[:2] and r[2].get("ts", 0) > played[2].get("ts", 0)]
+    return max(marked, key=lambda r: r[:2]) if marked else played
 
 
 def clock(seconds):

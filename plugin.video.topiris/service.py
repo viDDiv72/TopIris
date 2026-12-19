@@ -6,7 +6,7 @@ import time
 import xbmc
 import xbmcgui
 
-from resources.lib import alldebrid, kodiutil, resume
+from resources.lib import alldebrid, kodiutil, next_notice, resume
 from resources.lib.tg import native
 from resources.lib.tg.engine import ENGINE
 from resources.lib.tg.server import LocalServer
@@ -53,6 +53,7 @@ class ResumeTracker(object):
         self.pos = 0.0
         self.total = 0.0
         self.finished = None
+        self.skip = None  # capítulo en el que se ha pulsado «Ver ahora» en el aviso del siguiente
 
     @staticmethod
     def _ours(path):
@@ -68,6 +69,7 @@ class ResumeTracker(object):
                 start = float(pending.get("start") or 0)
                 # Hasta que el salto llegue de verdad, la posición buena es la guardada.
                 self.active, self.seeked, self.landed, self.pos, self.total = pending, False, start <= 0, start, 0.0
+                self.skip = None
                 kodiutil.log("Reanudación: siguiendo %s (inicio %ds)" % (pending["key"], pending.get("start", 0)))
         if self.active is None:
             return
@@ -75,7 +77,10 @@ class ResumeTracker(object):
             self._store()
             kodiutil.log("Reanudación: guardado %s en %ds de %ds" % (self.active["key"], self.pos, self.total))
             key = self.active["key"]
-            if key.startswith("tv:") and self.total > 0 and self.pos / self.total >= resume.WATCHED_RATIO:
+            if self.skip == key:
+                resume.save(key, self.total, self.total)  # ha pasado al siguiente: este queda visto
+                self.finished = key
+            elif key.startswith("tv:") and self.total > 0 and self.pos / self.total >= resume.WATCHED_RATIO:
                 self.finished = key  # capítulo visto del todo: toca el siguiente
             self.active = None
             return
@@ -110,31 +115,49 @@ class ResumeTracker(object):
         resume.save(self.active["key"], self.pos, self.total, extra)
         self.last_save = time.time()
 
+    def skip_to_next(self, key):
+        """«Ver ahora»: para este capítulo y el bucle principal lanza el siguiente."""
+        if self.active and self.active["key"] == key and self.player.isPlayingVideo():
+            self.skip = key
+            self.player.stop()
 
-def play_next(key, player):
+
+def _following(key):
+    """(serie, siguiente) a partir de «tv:id:temporada:capítulo»; siguiente es None si se ha acabado."""
+    from resources.lib import catalog_tmdb as tmdb, episodes
+    _, tv_id, s, e = key.split(":")
+    show = tmdb.details("tv", tv_id)
+    return show, episodes.following(show, int(s), int(e))
+
+
+def next_name(key):
+    """«2x06» si hay un capítulo siguiente ya estrenado; si no, "" (no sale el aviso)."""
+    from resources.lib import episodes
+    nxt = _following(key)[1]
+    return "%dx%02d" % nxt[:2] if nxt and not episodes.premiere(nxt[2]) else ""
+
+
+def play_next(key, player, now=False):
     """Al terminar un capítulo reproduce el siguiente, o avisa si la serie ha acabado.
 
     Si lo ha parado el usuario en los créditos, solo le enseña los enlaces del siguiente."""
     xbmc.sleep(1500)  # el aviso de «fin» de Kodi puede llegar un poco después
-    auto = {"auto": 1} if time.time() - player.ended_at < 10 else {}
-    from resources.lib import catalog_tmdb as tmdb
+    auto = {"auto": 1} if now or time.time() - player.ended_at < 10 else {}
+    from resources.lib import catalog_tmdb as tmdb, episodes
     from resources.lib.navigator import url
     try:
-        _, tv_id, s, e = key.split(":")
-        s, e = int(s), int(e)
-        show = tmdb.details("tv", tv_id)
+        show, nxt = _following(key)
     except Exception as exc:
         kodiutil.log("Siguiente capítulo: %s" % exc)
         return
-    counts = {int(x.get("season_number") or 0): int(x.get("episode_count") or 0) for x in show.get("seasons") or []}
-    if e + 1 <= counts.get(s, 0):
-        nxt = (s, e + 1)
-    elif counts.get(s + 1, 0) > 0:
-        nxt = (s + 1, 1)
-    else:
+    if not nxt:
         kodiutil.notify("Serie finalizada: %s" % tmdb.title_of(show), ms=6000)
         return
-    xbmc.executebuiltin("RunPlugin(%s)" % url(action="pick", kind="tv", id=tv_id, season=nxt[0], episode=nxt[1], next=1, **auto))
+    premiere = episodes.premiere(nxt[2])
+    if premiere:
+        kodiutil.notify("El siguiente capítulo, %dx%02d, se estrena el %s" % (nxt[0], nxt[1], premiere), ms=8000)
+        return
+    xbmc.executebuiltin("RunPlugin(%s)" % url(action="pick", kind="tv", id=key.split(":")[1], season=nxt[0], episode=nxt[1], next=1, **auto))
 
 
 def hide_parent_folder():
@@ -197,6 +220,7 @@ def main():
     except Exception as exc:
         kodiutil.log("AllDebrid: no se pudo escribir el estado: %s" % exc)
     tracker = ResumeTracker(player)
+    notice = next_notice.NextNotice(next_name, tracker.skip_to_next)
     marker = "127.0.0.1:%d/tg/" % server.port
     playing_tg = False
     idle_since = None
@@ -232,9 +256,15 @@ def main():
             tracker.tick(playing, current)
         except Exception as exc:
             kodiutil.log("Reanudación: error %s" % exc)
+        try:
+            watching = tracker.active["key"] if tracker.active and tracker.landed and tracker.total > 0 else None
+            notice.tick(watching, tracker.total - tracker.pos, tracker.total)
+        except Exception as exc:
+            kodiutil.log("Aviso del siguiente capítulo: error %s" % exc)
         if tracker.finished:
             key, tracker.finished = tracker.finished, None
-            threading.Thread(target=play_next, args=(key, player), daemon=True).start()
+            now, tracker.skip = tracker.skip == key, None
+            threading.Thread(target=play_next, args=(key, player, now), daemon=True).start()
         if marker in current:
             playing_tg, idle_since = True, None
         elif playing_tg:
@@ -245,6 +275,7 @@ def main():
                 playing_tg, idle_since = False, None
         if monitor.waitForAbort(1):
             break
+    notice.close()
     ENGINE.shutdown()
     server.stop()
 

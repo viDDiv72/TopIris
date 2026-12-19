@@ -10,7 +10,7 @@ import xbmcgui
 import xbmcplugin
 
 from . import catalog, catalog_tmdb as tmdb
-from . import alldebrid, elementum_link, kodi_favs, kodiutil, link_memory, next_link, playback, resume, title_search, torrent_finder
+from . import alldebrid, elementum_link, episodes, kodi_favs, kodiutil, link_memory, next_link, playback, resume, title_search, torrent_finder
 from .catalog_tmdb import TmdbError
 
 BASE = "plugin://%s/" % kodiutil.ADDON_ID
@@ -197,18 +197,31 @@ def _art(row):
     return art
 
 
+def _progress_text(entry, seen="visto"):
+    if resume.is_watched(entry):
+        return "  [COLOR limegreen](%s)[/COLOR]" % seen
+    if resume.resumable(entry):
+        return "  [COLOR gold](a medias · %s)[/COLOR]" % resume.left_text(entry)
+    return ""
+
+
 def add_title(row, fav_paths):
     kind = row.get("media_type")
     title = tmdb.title_of(row)
     year = tmdb.year_of(row)
     label = "%s (%d)" % (title, year) if year else title
     target = url(action="movie" if kind == "movie" else "show", id=row.get("id"))
-    li = xbmcgui.ListItem(label)
-    art = _art(row)
-    li.setArt(art)
     meta = _meta(row)
     if kind == "movie":
         meta["progress"] = resume.get(resume.key_for("movie", row.get("id")))
+        label += _progress_text(meta["progress"], "vista")
+    else:
+        last = resume.last_episode(row.get("id"))
+        if last:
+            label += "  [COLOR FF00BFFF]vas por el %dx%02d[/COLOR]" % last[:2]
+    li = xbmcgui.ListItem(label)
+    art = _art(row)
+    li.setArt(art)
     _info(li, meta)
     li.addContextMenuItems([
         ("Sinopsis completa", "RunPlugin(%s)" % url(action="info", kind=kind, id=row.get("id"))),
@@ -637,10 +650,31 @@ def search_kind():
 
 
 # =============================================================== series
+def _add_continue(show, art, meta):
+    """Arriba de las temporadas: el capítulo a medias o, si se acabó, el siguiente ya estrenado."""
+    last = resume.last_episode(show["id"])
+    if not last:
+        return
+    if resume.resumable(last[2]):
+        s, e, ep = last[0], last[1], episodes.info(show["id"], last[0], last[1])
+    else:
+        nxt = episodes.following(show, last[0], last[1])
+        if not nxt or episodes.premiere(nxt[2]):
+            return
+        s, e, ep = nxt
+    # Sin «▶»: la letra de Kodi no lo tiene y sale un cuadrado.
+    label = "[B]» Continuar: %dx%02d[/B]" % (s, e)
+    li = xbmcgui.ListItem(label)
+    li.setArt(art)
+    _info(li, {"title": label, "plot": ep.get("overview") or meta["plot"]})
+    xbmcplugin.addDirectoryItem(Ctx.handle, url(action="episode", id=show["id"], s=s, e=e), li, True)
+
+
 def show_seasons():
     show = tmdb.details("tv", p("id"))
     art = _art(show)
     meta = _meta(show)
+    _add_continue(show, art, meta)
     store = resume._all()
     for s in show.get("seasons") or []:
         n = int(s.get("season_number") or 0)
@@ -689,14 +723,18 @@ def show_episodes():
         key = resume.key_for("tv", tmdb_id, n, e)
         progress = resume.get(key)
         label = "%dx%02d · %s" % (n, e, ep.get("name") or "Episodio %d" % e)
-        if resume.is_watched(progress):
-            label = SEEN_MARK + label + "  [COLOR limegreen](visto)[/COLOR]"
-        elif resume.resumable(progress):
-            label += "  [COLOR gold](a medias · %d %%)[/COLOR]" % int(progress["pos"] * 100 / progress["total"])
+        seen_text = _progress_text(progress)
+        # Si ya lo ha visto o lo tiene a medias, se puede ver, diga lo que diga la fecha.
+        premiere = "" if seen_text else episodes.premiere(ep)
+        label += seen_text
+        if premiere:
+            label = "[COLOR FFA0A0A0]%s  (se estrena el %s)[/COLOR]" % (label, premiere)
         li = xbmcgui.ListItem(label)
         extra = {"title": "%s %dx%02d" % (tmdb.title_of(show), n, e), "poster": art.get("poster", ""),
                  "fanart": art.get("fanart", ""), "target": url(action="episode", id=tmdb_id, s=n, e=e)}
-        if resume.is_watched(progress):
+        if premiere:
+            pass  # aún no se puede ver: ni marcas ni enlaces
+        elif resume.is_watched(progress):
             li.addContextMenuItems([("Marcar como no visto", "RunPlugin(%s)" % url(action="mark", key=key, w=0))])
         else:
             li.addContextMenuItems([("[COLOR limegreen]Marcar como visto[/COLOR]", "RunPlugin(%s)" % url(
@@ -709,7 +747,10 @@ def show_episodes():
                    "tvshowtitle": tmdb.title_of(show), "mediatype": "episode", "premiered": ep.get("air_date") or "",
                    "rating": ep.get("vote_average") or 0, "duration": int(ep.get("runtime") or 0) * 60,
                    "progress": progress})
-        xbmcplugin.addDirectoryItem(Ctx.handle, url(action="episode", id=tmdb_id, s=n, e=e), li, True)
+        if premiere:
+            xbmcplugin.addDirectoryItem(Ctx.handle, url(action="unaired", name="%dx%02d" % (n, e), date=premiere), li, False)
+        else:
+            xbmcplugin.addDirectoryItem(Ctx.handle, url(action="episode", id=tmdb_id, s=n, e=e), li, True)
     finish("episodes", view=VIEW_INFO_WALL, title="Series · %s" % tmdb.title_of(show))
 
 
@@ -1185,6 +1226,8 @@ def dispatch(argv):
 
     if action == "new_search":
         new_search()
+    elif action == "unaired":
+        kodiutil.notify("El %s se estrena el %s" % (p("name"), p("date")), ms=5000)
     elif action == "play_torrent":
         play_torrent()
     elif action == "play_tg":

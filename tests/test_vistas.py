@@ -38,6 +38,7 @@ VISTAS = {
 }
 
 VENTANAS = {
+    "topiris-next.xml": "100ffa9441027ea4",  # aviso del siguiente capítulo, aprobado el 19/12/2026
     "topiris-sources.xml": "2f4e41a71d8f513f",
 }
 

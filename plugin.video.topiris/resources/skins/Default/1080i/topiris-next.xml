@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aviso del siguiente capítulo, pequeño y abajo a la derecha, encima del vídeo. -->
+<window>
+    <defaultcontrol always="true">201</defaultcontrol>
+    <coordinates>
+        <left>1290</left>
+        <top>800</top>
+    </coordinates>
+    <controls>
+        <control type="image">
+            <left>0</left><top>0</top><width>580</width><height>180</height>
+            <texture colordiffuse="F014212B">topiris_white.png</texture>
+        </control>
+        <control type="label">
+            <left>30</left><top>18</top><width>520</width><height>56</height>
+            <font>font13</font>
+            <aligny>center</aligny>
+            <textcolor>FFFFFFFF</textcolor>
+            <label>[COLOR FF00BFFF]Siguiente capítulo:[/COLOR] $INFO[Window.Property(next)]</label>
+        </control>
+        <control type="button" id="201">
+            <left>30</left><top>92</top><width>240</width><height>64</height>
+            <font>font13</font>
+            <align>center</align><aligny>center</aligny>
+            <textcolor>FFFFFFFF</textcolor>
+            <focusedcolor>FFFFFFFF</focusedcolor>
+            <texturefocus colordiffuse="FF12A0D7">topiris_white.png</texturefocus>
+            <texturenofocus colordiffuse="FF2C3E4A">topiris_white.png</texturenofocus>
+            <onright>202</onright><onleft>202</onleft>
+            <label>Ver ahora</label>
+        </control>
+        <control type="button" id="202">
+            <left>290</left><top>92</top><width>260</width><height>64</height>
+            <font>font13</font>
+            <align>center</align><aligny>center</aligny>
+            <textcolor>FFFFFFFF</textcolor>
+            <focusedcolor>FFFFFFFF</focusedcolor>
+            <texturefocus colordiffuse="FF12A0D7">topiris_white.png</texturefocus>
+            <texturenofocus colordiffuse="FF2C3E4A">topiris_white.png</texturenofocus>
+            <onright>201</onright><onleft>201</onleft>
+            <label>Seguir viendo</label>
+        </control>
+    </controls>
+</window>

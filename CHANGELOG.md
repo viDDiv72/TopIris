@@ -1,5 +1,13 @@
 # Cambios de Iris
 
+## 1.3.1~beta2
+- Películas: ponen «(vista)» o «(a medias · quedan 35 min)».
+- Capítulos: los que están a medias dicen cuántos minutos quedan, en vez del porcentaje.
+- Series: en las listas pone «vas por el 2x05».
+- Al entrar en una serie empezada sale arriba «» Continuar: 2x06».
+- Capítulos sin estrenar en gris, con su fecha. Al pulsarlos no se buscan enlaces.
+- A falta de 1 minuto sale un aviso con «Ver ahora» y «Seguir viendo». Si no se toca, todo sigue como antes.
+
 ## 1.3.1~beta1
 - Vistas: Iris espera a que la lista esté en pantalla antes de poner su vista, y comprueba que se ha puesto. En aparatos lentos (Mibox), sobre todo al volver atrás, la lista salía en muro. No cambia qué vista lleva cada pantalla.
 - Series: la ventana que sale al terminar un capítulo pone «Siguiente capítulo · serie 1x05 · elige enlace».
