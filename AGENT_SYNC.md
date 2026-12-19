@@ -50,6 +50,8 @@ El usuario habla en castellano y quiere respuestas en castellano, con lenguaje s
 | Si se cancela con Atrás, vuelve la lista en el mismo enlace | `playback.Watcher.wait` | No bajar `CANCEL_WAIT`: una caja lenta parecería cancelar |
 | Al saltar el «time out» de Elementum se para y borra la descarga, y vuelve la lista | `elementum_link.stop_download` | Hay que cancelar su ventana **y** borrar el torrent. Nunca borrar los que no metió Iris |
 | Al terminar un capítulo se reproduce solo el siguiente; si se para en los créditos, sale la lista | `service.EndWatcher`, `service.play_next`, `next_link.py` | No volver a dejarlo solo en la lista: el usuario lo ha pedido dos veces |
+| La ventana del siguiente capítulo pone claramente «Siguiente capítulo · serie 1x05 · elige enlace» | `navigator.pick_and_play` (parámetro `next=1` que pone `service.play_next`) | Pedido por el usuario. Desde TMDb Helper (sin `next`) el título no cambia. Lo vigila `tests/test_vista_lenta.py` |
+| Las vistas se ponen igual en todos los aparatos, también en los lentos y al volver atrás | `navigator._set_view` | **No volver a poner la vista nada más mandar la lista**: en la Mibox llegaba a la pantalla anterior y salía muro. Lo vigila `tests/test_vista_lenta.py` |
 
 Cuando el usuario apruebe algo nuevo y pase a estable, añádelo a esta tabla.
 
@@ -108,7 +110,7 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 
 **Estado a 16/12/2026 (lo deja Claude):**
 - **Estable:** Iris **1.3.0** (release `v1.3.0`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
-- **Última beta:** 1.3.0~beta3 (ya incluida en la 1.3.0). La siguiente beta será **1.3.1~beta1**.
+- **Última beta:** 1.3.1~beta1 (vistas en aparatos lentos y título «Siguiente capítulo»). La siguiente será **1.3.1~beta2**.
 - **Propuesto y sin hacer (puntos 4 a 7 de las mejoras):** comprobar series más allá del 1x01, no esperar tanto a Telegram, y marcar los capítulos sin estrenar.
 - **Sin trabajo en curso.**
 - **Pendiente de probar por el usuario:** siguiente capítulo automático con Telegram y con AllDebrid; favoritos y sesión de Telegram en la VontarX4 y la Mibox.
@@ -159,6 +161,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 ---
 
 ## 6. Historial (lo último arriba)
+
+- **1.3.1~beta1** (Claude, 19/12/2026, pedido por el usuario): (1) en la Mibox, al volver atrás desde los capítulos, las temporadas salían en muro; en la VontarX4 y el PC no. Mismo Kodi, Iris e idioma en todos. Causa: `finish()` mandaba `Container.SetViewMode` justo tras `endOfDirectory`; en una caja lenta Kodi aún enseñaba la pantalla anterior y la orden se perdía. Nuevo `navigator._set_view()`: espera hasta 5 s a que `Container.FolderPath` sea esta carpeta (`Ctx.path`) y no haya rueda de carga, pone la vista y comprueba con `Control.IsVisible(id)`; hasta 3 intentos. Si Kodi no enseña la carpeta en 5 s, la pone igual que antes. No cambia qué vista lleva cada pantalla (`tests/test_vistas.py` pasa sin tocarla). (2) La ventana del siguiente capítulo pone «[B]Siguiente capítulo[/B] · serie 1x05 · elige enlace»: `service.play_next` añade `next=1` y `pick_and_play` cambia el título; desde TMDb Helper no cambia. Pulsación larga: el código es igual en todos los aparatos (en listas sale el «Añadir a favoritos» de Kodi; en la ventana de enlaces, el de Iris). Nuevo `tests/test_vista_lenta.py` (falla con el código anterior). Probado en el Kodi del PC: vistas de menú, Películas, Por año, Por género, Géneros, Estrenos, temporadas y capítulos, y volver atrás dos veces; título de la ventana con `next=1`; 1x04 real hasta el final → 1x05 solo. **Sin probar:** la Mibox y la VontarX4.
 
 - **Vistas bloqueadas** (Claude, 16/12/2026, pedido por el usuario): «las vistas tampoco tienen que cambiar, a no ser que lo pida explícitamente». Norma en la sección 1 bis y nueva prueba `tests/test_vistas.py`, que impide publicar si cambia alguna. No cambia el add-on, así que no lleva versión.
 - **Control en GitHub** (Claude, 16/12/2026, aprobado por el usuario): `ci.yml` pasa las pruebas de `tests/` antes de generar y publicar el repositorio. No cambia el add-on, así que no lleva versión.

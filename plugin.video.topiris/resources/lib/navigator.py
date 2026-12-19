@@ -21,6 +21,7 @@ HISTORY_FILE = "search_history.json"
 class Ctx(object):
     handle = -1
     params = {}
+    path = ""  # ruta de esta carpeta, tal como la enseña Kodi
 
 
 def url(**kw):
@@ -65,7 +66,32 @@ def finish(content="", cache=False, view=None, title=None):
         xbmcplugin.setContent(Ctx.handle, content)
     xbmcplugin.endOfDirectory(Ctx.handle, succeeded=True, cacheToDisc=cache)
     if view and xbmc.getSkinDir() == "skin.estuary":
+        _set_view(view)
+
+
+def _shown():
+    """True cuando Kodi ya enseña esta carpeta y no está cargando."""
+    here = urllib.parse.unquote(xbmc.getInfoLabel("Container.FolderPath"))
+    busy = xbmc.getCondVisibility("Window.IsActive(busydialog) | Window.IsActive(busydialognocancel)")
+    return here == urllib.parse.unquote(Ctx.path) and not busy
+
+
+def _set_view(view):
+    """Pone la vista fija cuando la lista ya está en pantalla y comprueba que se ha puesto.
+
+    Antes se ponía al instante: en aparatos lentos (Mibox) la orden llegaba a la pantalla
+    anterior, sobre todo al volver atrás, y la lista salía en la vista que Kodi tuviera guardada.
+    No cambia qué vista lleva cada pantalla, solo cuándo se pone."""
+    for _ in range(50):  # hasta 5 s; si no llega, se pone igual que antes
+        if _shown():
+            break
+        xbmc.sleep(100)
+    for _ in range(3):
         xbmc.executebuiltin("Container.SetViewMode(%d)" % view)
+        xbmc.sleep(250)
+        if xbmc.getCondVisibility("Control.IsVisible(%d)" % view):
+            return
+    kodiutil.log("La vista %d no se pudo poner en %s" % (view, Ctx.path))
 
 
 def fail_dir(msg):
@@ -1010,8 +1036,13 @@ def pick_and_play():
     if not choices:
         return kodiutil.notify("Siguiente capítulo %s: no hay enlaces" % name if auto else "No hay fuentes con peers", ms=5000)
 
+    heading = "%s · elige fuente" % kodiutil.NAME
+    if p("next") == "1":
+        # Ventana que sale al terminar un capítulo: que se vea claro que es el siguiente.
+        heading = "[B]Siguiente capítulo[/B] · %s %s · elige enlace" % (tmdb.title_of(row), name)
+
     def ask(labels, start):
-        return xbmcgui.Dialog().select("%s · elige fuente" % kodiutil.NAME, labels, preselect=start)
+        return xbmcgui.Dialog().select(heading, labels, preselect=start)
 
     first = -1
     if auto:
@@ -1099,6 +1130,7 @@ def dispatch(argv):
     Ctx.handle = int(argv[1]) if len(argv) > 1 and argv[1].lstrip("-").isdigit() else -1
     query = argv[2][1:] if len(argv) > 2 and argv[2].startswith("?") else ""
     Ctx.params = dict(urllib.parse.parse_qsl(query))
+    Ctx.path = BASE + ("?" + query if query else "")
     action = p("action", "")
     kodiutil.log("acción=%s %s" % (action or "menu", {k: v for k, v in Ctx.params.items() if k not in ("magnet",)}))
 

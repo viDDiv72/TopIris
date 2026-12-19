@@ -1,5 +1,9 @@
 # Cambios de Iris
 
+## 1.3.1~beta1
+- Vistas: Iris espera a que la lista esté en pantalla antes de poner su vista, y comprueba que se ha puesto. En aparatos lentos (Mibox), sobre todo al volver atrás, la lista salía en muro. No cambia qué vista lleva cada pantalla.
+- Series: la ventana que sale al terminar un capítulo pone «Siguiente capítulo · serie 1x05 · elige enlace».
+
 ## 1.3.0
 Publicada desde las betas 1.3.0~beta1 a beta3:
 - Buscar: encuentra los títulos por palabras sueltas, sin importar guiones, signos ni «2», «II» o «dos», y admite pequeñas erratas. También busca en TMDB lo que no está en la lista de Iris.

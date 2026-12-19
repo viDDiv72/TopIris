@@ -134,7 +134,7 @@ def play_next(key, player):
     else:
         kodiutil.notify("Serie finalizada: %s" % tmdb.title_of(show), ms=6000)
         return
-    xbmc.executebuiltin("RunPlugin(%s)" % url(action="pick", kind="tv", id=tv_id, season=nxt[0], episode=nxt[1], **auto))
+    xbmc.executebuiltin("RunPlugin(%s)" % url(action="pick", kind="tv", id=tv_id, season=nxt[0], episode=nxt[1], next=1, **auto))
 
 
 def hide_parent_folder():
