@@ -6,7 +6,7 @@ import time
 import xbmc
 import xbmcgui
 
-from resources.lib import alldebrid, kodiutil, next_notice, resume
+from resources.lib import alldebrid, kodiutil, list_guard, next_notice, resume
 from resources.lib.tg import native
 from resources.lib.tg.engine import ENGINE
 from resources.lib.tg.server import LocalServer
@@ -221,6 +221,8 @@ def main():
         kodiutil.log("AllDebrid: no se pudo escribir el estado: %s" % exc)
     tracker = ResumeTracker(player)
     notice = next_notice.NextNotice(next_name, tracker.skip_to_next)
+    guard = list_guard.ListGuard(monitor, player.isPlayingVideo)
+    was_playing = False
     marker = "127.0.0.1:%d/tg/" % server.port
     playing_tg = False
     idle_since = None
@@ -240,6 +242,9 @@ def main():
             current = player.getPlayingFile() if playing else ""
         except RuntimeError:
             playing, current = False, ""
+        if was_playing and not playing:
+            guard.video_stopped()
+        was_playing = playing
         # ¿Está el usuario dentro de Iris? (lo usa el plugin para volver al menú
         # principal cuando se entra de nuevo desde fuera)
         inside = playing or xbmc.getCondVisibility(

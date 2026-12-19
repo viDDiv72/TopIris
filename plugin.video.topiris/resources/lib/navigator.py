@@ -10,7 +10,7 @@ import xbmcgui
 import xbmcplugin
 
 from . import catalog, catalog_tmdb as tmdb
-from . import alldebrid, elementum_link, episodes, kodi_favs, kodiutil, link_memory, next_link, playback, resume, title_search, torrent_finder
+from . import alldebrid, elementum_link, episodes, kodi_favs, kodiutil, link_memory, list_guard, next_link, playback, resume, title_search, torrent_finder
 from .catalog_tmdb import TmdbError
 
 BASE = "plugin://%s/" % kodiutil.ADDON_ID
@@ -22,6 +22,7 @@ class Ctx(object):
     handle = -1
     params = {}
     path = ""  # ruta de esta carpeta, tal como la enseña Kodi
+    count = 0  # filas entregadas a Kodi (ver list_guard)
 
 
 def url(**kw):
@@ -40,6 +41,11 @@ def p_int(name, default=0):
 
 
 # =============================================================== construcción de listas
+def _add_item(target, li, folder):
+    xbmcplugin.addDirectoryItem(Ctx.handle, target, li, folder)
+    Ctx.count += 1
+
+
 def add_dir(label, target, icon=None, folder=True, plot="", context=None):
     li = xbmcgui.ListItem(label)
     art = {"fanart": kodiutil.fanart()}
@@ -50,7 +56,7 @@ def add_dir(label, target, icon=None, folder=True, plot="", context=None):
         _info(li, {"plot": plot, "title": label})
     if context:
         li.addContextMenuItems(context)
-    xbmcplugin.addDirectoryItem(Ctx.handle, target, li, folder)
+    _add_item(target, li, folder)
 
 
 # Vistas fijas de Estuary (no se pueden cambiar desde Ajustes):
@@ -64,6 +70,7 @@ def finish(content="", cache=False, view=None, title=None):
         xbmcplugin.setPluginCategory(Ctx.handle, title)  # texto de arriba a la izquierda
     if content:
         xbmcplugin.setContent(Ctx.handle, content)
+    list_guard.remember(Ctx.count, Ctx.path)
     xbmcplugin.endOfDirectory(Ctx.handle, succeeded=True, cacheToDisc=cache)
     if view and xbmc.getSkinDir() == "skin.estuary":
         _set_view(view)
@@ -226,7 +233,7 @@ def add_title(row, fav_paths):
     li.addContextMenuItems([
         ("Sinopsis completa", "RunPlugin(%s)" % url(action="info", kind=kind, id=row.get("id"))),
     ])
-    xbmcplugin.addDirectoryItem(Ctx.handle, target, li, True)
+    _add_item(target, li, True)
 
 
 def add_titles(rows, page, total, next_target):
@@ -512,7 +519,7 @@ def continue_watching():
         _info(li, {"title": row.get("title") or "", "plot": "Te quedaste en %s de %s." % (resume.clock(row["pos"]), resume.clock(row["total"])),
                    "progress": row})
         li.addContextMenuItems([("Quitar de Seguir viendo", "RunPlugin(%s)" % url(action="forget_progress", key=row["key"]))])
-        xbmcplugin.addDirectoryItem(Ctx.handle, row.get("target") or url(action="noop"), li, True)
+        _add_item(row.get("target") or url(action="noop"), li, True)
     finish("movies", cache=False, view=VIEW_BIG_LIST)
 
 
@@ -667,7 +674,7 @@ def _add_continue(show, art, meta):
     li = xbmcgui.ListItem(label)
     li.setArt(art)
     _info(li, {"title": label, "plot": ep.get("overview") or meta["plot"]})
-    xbmcplugin.addDirectoryItem(Ctx.handle, url(action="episode", id=show["id"], s=s, e=e), li, True)
+    _add_item(url(action="episode", id=show["id"], s=s, e=e), li, True)
 
 
 def show_seasons():
@@ -709,7 +716,7 @@ def show_seasons():
                                   target=url(action="season", id=show["id"], s=n, fav=1),
                                   thumb=sart.get("poster", "")),
         )])
-        xbmcplugin.addDirectoryItem(Ctx.handle, url(action="season", id=show["id"], s=n), li, True)
+        _add_item(url(action="season", id=show["id"], s=n), li, True)
     finish("seasons", view=VIEW_BIG_LIST, title="Series · %s" % tmdb.title_of(show))
 
 
@@ -748,9 +755,9 @@ def show_episodes():
                    "rating": ep.get("vote_average") or 0, "duration": int(ep.get("runtime") or 0) * 60,
                    "progress": progress})
         if premiere:
-            xbmcplugin.addDirectoryItem(Ctx.handle, url(action="unaired", name="%dx%02d" % (n, e), date=premiere), li, False)
+            _add_item(url(action="unaired", name="%dx%02d" % (n, e), date=premiere), li, False)
         else:
-            xbmcplugin.addDirectoryItem(Ctx.handle, url(action="episode", id=tmdb_id, s=n, e=e), li, True)
+            _add_item(url(action="episode", id=tmdb_id, s=n, e=e), li, True)
     finish("episodes", view=VIEW_INFO_WALL, title="Series · %s" % tmdb.title_of(show))
 
 
@@ -1168,6 +1175,7 @@ def _open_folder(route):
 
 
 def dispatch(argv):
+    Ctx.count = 0
     Ctx.handle = int(argv[1]) if len(argv) > 1 and argv[1].lstrip("-").isdigit() else -1
     query = argv[2][1:] if len(argv) > 2 and argv[2].startswith("?") else ""
     Ctx.params = dict(urllib.parse.parse_qsl(query))

@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.3.1~beta3
+- Al parar un torrent, la lista de detrás ya no se queda vacía o a medias: si le faltan filas, se vuelve a cargar sola en unos segundos.
+
 ## 1.3.1~beta2
 - Películas: ponen «(vista)» o «(a medias · quedan 35 min)».
 - Capítulos: los que están a medias dicen cuántos minutos quedan, en vez del porcentaje.
