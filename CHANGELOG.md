@@ -1,5 +1,10 @@
 # Cambios de Iris
 
+## 1.3.2
+- Android: cierre más seguro de Telegram/TDLib al arrancar, actualizar o cerrar Kodi. Iris espera a que terminen sus hilos antes de liberar la librería nativa.
+- La copia de seguridad de Telegram se hace después de parar TDLib y guarda solo la sesión. Ya no duplica la caché de vídeos descargados.
+- Si TDLib no termina de cerrar, Iris conserva la sesión y no destruye un cliente que todavía esté en uso.
+
 ## 1.3.1
 Publicada desde las betas 1.3.1~beta1 a beta3:
 - Películas: ponen «(vista)» o «(a medias · quedan 35 min)».

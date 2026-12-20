@@ -23,6 +23,8 @@ class Engine(object):
         self.error = ""
         self._lock = threading.RLock()
         self._api = None
+        self._boot_thread = None
+        self._stop_boot = threading.Event()
         self.streamed = set()
 
     # ------------------------------------------------------------------ rutas
@@ -41,29 +43,48 @@ class Engine(object):
         return os.path.join(kodiutil.profile_path(), "telegram_backup")
 
     def _save_backup(self):
-        """Copia la sesión (db, files y flag) fuera de la carpeta activa, para restaurarla si desaparece."""
+        """Copia la base de datos de sesión después de parar TDLib.
+
+        ``files`` es caché de descargas, no la sesión: copiarla duplicaba vídeos y
+        podía llenar o bloquear el almacenamiento de los Android TV.
+        """
+        bak_flag = os.path.join(self.backup_dir(), "authorized.flag")
         try:
             base, bak = self.session_dir(), self.backup_dir()
-            if not os.path.isfile(self._flag()):
+            src_db = os.path.join(base, "db")
+            if not os.path.isfile(self._flag()) or not os.path.isdir(src_db):
                 return
-            for sub in ("db", "files"):
-                src = os.path.join(base, sub)
-                if os.path.isdir(src):
-                    shutil.copytree(src, os.path.join(bak, sub), dirs_exist_ok=True)
-            shutil.copy2(self._flag(), os.path.join(bak, "authorized.flag"))
+            if not os.path.isdir(bak):
+                os.makedirs(bak)
+            # La bandera se copia al final: nunca se restaura una copia incompleta.
+            try:
+                os.remove(bak_flag)
+            except OSError:
+                pass
+            shutil.rmtree(os.path.join(bak, "db"), ignore_errors=True)
+            shutil.rmtree(os.path.join(bak, "files"), ignore_errors=True)  # copia antigua innecesaria
+            shutil.copytree(src_db, os.path.join(bak, "db"))
+            shutil.copy2(self._flag(), bak_flag)
         except (OSError, shutil.Error) as exc:
+            try:
+                os.remove(bak_flag)
+            except OSError:
+                pass
             kodiutil.log("Telegram: no se pudo guardar la copia de la sesión: %s" % exc)
 
     def _restore_if_lost(self):
         """Si la sesión activa falta y hay copia de seguridad, la devuelve antes de arrancar TDLib."""
         bak = self.backup_dir()
-        has_backup = os.path.isfile(os.path.join(bak, "authorized.flag"))
+        # Versiones anteriores copiaban aquí toda la caché multimedia.
+        shutil.rmtree(os.path.join(bak, "files"), ignore_errors=True)
+        has_backup = os.path.isfile(os.path.join(bak, "authorized.flag")) \
+            and os.path.isdir(os.path.join(bak, "db"))
         has_active = os.path.isfile(self._flag()) and os.path.isdir(os.path.join(self.session_dir(), "db"))
         restored = False
         if has_backup and not has_active:
             try:
-                for sub in ("db", "files"):
-                    shutil.copytree(os.path.join(bak, sub), os.path.join(self.session_dir(), sub), dirs_exist_ok=True)
+                shutil.rmtree(os.path.join(self.session_dir(), "db"), ignore_errors=True)
+                shutil.copytree(os.path.join(bak, "db"), os.path.join(self.session_dir(), "db"))
                 shutil.copy2(os.path.join(bak, "authorized.flag"), self._flag())
                 restored = True
             except (OSError, shutil.Error) as exc:
@@ -90,13 +111,20 @@ class Engine(object):
     def boot(self, allow_download):
         """Arranca TDLib en segundo plano. Solo descarga la librería si allow_download."""
         with self._lock:
-            if self.client or self.phase in ("downloading", "loading"):
+            if self.client or (self._boot_thread and self._boot_thread.is_alive()):
                 return
+            self._stop_boot.clear()
             self.phase, self.error, self.progress = "loading", "", 0
-        threading.Thread(target=self._boot, args=(allow_download,), name="TopIris-TgBoot").start()
+            thread = threading.Thread(target=self._boot, args=(allow_download,), name="TopIris-TgBoot")
+            self._boot_thread = thread
+            thread.start()
 
     def _boot(self, allow_download):
+        client = None
+        assigned = False
         try:
+            if self._stop_boot.is_set():
+                return
             if not native.installed():
                 if not allow_download:
                     self.phase = "off"
@@ -106,22 +134,39 @@ class Engine(object):
             self.phase = "loading"
             if self._api is None:
                 self._api = native.load()
+            if self._stop_boot.is_set():
+                return
             base = self.session_dir()
             self._restore_if_lost()
             api_id = kodiutil.setting("tg_api_id", DEFAULT_API_ID).strip() or DEFAULT_API_ID
             api_hash = kodiutil.setting("tg_api_hash", DEFAULT_API_HASH).strip() or DEFAULT_API_HASH
             client = TdClient(self._api, os.path.join(base, "db"), os.path.join(base, "files"), api_id, api_hash)
             client.start()
-            client.wait_state(("phone", "code", "password", "ready", "email", "email_code", "register", "closed"), 40)
+            accepted = ("phone", "code", "password", "ready", "email", "email_code", "register", "closed")
+            deadline = time.time() + 40
+            while client.state not in accepted and time.time() < deadline:
+                if self._stop_boot.wait(0.1):
+                    return
             with self._lock:
+                if self._stop_boot.is_set():
+                    return
                 self.client = client
+                assigned = True
                 self.phase = "running"
             if client.state == "ready":
                 self._mark(True)
-                self._save_backup()
         except Exception as exc:
-            kodiutil.log("Telegram no arrancó: %s" % exc)
-            self.phase, self.error = "error", str(exc)
+            if not self._stop_boot.is_set():
+                kodiutil.log("Telegram no arrancó: %s" % exc)
+                self.phase, self.error = "error", str(exc)
+        finally:
+            if client is not None and not assigned:
+                client.stop()
+            with self._lock:
+                if self._boot_thread is threading.current_thread():
+                    self._boot_thread = None
+                if self._stop_boot.is_set() and self.client is None:
+                    self.phase = "off"
 
     def _set_progress(self, pct):
         self.progress = pct
@@ -137,11 +182,21 @@ class Engine(object):
 
     def shutdown(self):
         with self._lock:
+            self._stop_boot.set()
             client, self.client = self.client, None
+            thread = self._boot_thread
             self.phase = "off"
+        stopped = True
         if client:
-            client.stop()
+            stopped = client.stop()
+        if thread and thread is not threading.current_thread():
+            thread.join(10)
+            if thread.is_alive():
+                kodiutil.log("Telegram: el hilo de arranque no terminó al cerrar")
+                stopped = False
+        if client and stopped:
             self._save_backup()
+        return stopped
 
     # ------------------------------------------------------------------ login
     def _need(self):
@@ -193,7 +248,9 @@ class Engine(object):
                 client.wait_state(("closed",), 20)
             except TdError:
                 pass
-        self.shutdown()
+        if not self.shutdown():
+            kodiutil.log("Telegram: no se borra la sesión porque TDLib no terminó de cerrar")
+            return False
         self._mark(False)
         base = self.session_dir()
         for _ in range(20):

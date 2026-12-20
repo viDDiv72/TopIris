@@ -64,12 +64,19 @@ class TdClient(object):
         self._running = False
         if self._thread and self._thread is not threading.current_thread():
             self._thread.join(5)
+            if self._thread.is_alive():
+                # Destruir el cliente mientras receive() sigue usando el puntero puede
+                # cerrar Kodi, especialmente con la librería nativa de Android.
+                kodiutil.log("TDLib: el hilo lector no terminó; no se destruye el cliente en uso")
+                return False
         if self._handle:
             try:
                 self._api.destroy(self._handle)
             except Exception:
                 pass
         self._handle = None
+        self._thread = None
+        return True
 
     @property
     def state(self):

@@ -114,11 +114,11 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
 **Estado a 16/12/2026 (lo deja Claude):**
-- **Estable:** Iris **1.3.1** (release `v1.3.1`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
-- **Última beta:** 1.3.1~beta3 (ya es la estable 1.3.1). La siguiente será **1.3.2~beta1**.
+- **Estable:** Iris **1.3.2** (release `v1.3.2`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
+- **Sin trabajo en curso.**
+- **Última beta:** 1.3.1~beta3 (incluida en la estable 1.3.1). La siguiente será **1.3.3~beta1**.
 - **Cierres de Kodi, vigilar:** Kodi 20.1 se cerró dos veces en las pruebas del 19/12/2026 (una con la 1.3.0 y otra con la beta2), las dos mientras recargaba la lista tras parar un torrent. Lo más probable es que sea la misma doble carga (ver historial de la beta3), pero no está demostrado: Iris repara la lista, no evita la doble carga.
 - **Propuesto y sin hacer (puntos 4 a 7 de las mejoras):** comprobar series más allá del 1x01, no esperar tanto a Telegram, (marcar los capítulos sin estrenar ya está en la 1.3.1~beta2).
-- **Sin trabajo en curso.**
 - **Pendiente de probar por el usuario:** siguiente capítulo automático con Telegram y con AllDebrid; favoritos y sesión de Telegram en la VontarX4 y la Mibox.
 - **Fallo visto, sin tocar:** en este PC con Windows no se guarda la copia de la sesión de Telegram al arrancar (`td.binlog`, «Permission denied»). No se ha comprobado en Android.
 - **Elementum en este PC (arreglado el 15/12/2026, con OK del usuario):** no arrancaba porque su `.lockfile` apuntaba a un número de proceso que ahora usa Windows. Se renombró a `.lockfile.viejo` (en los datos de Elementum) y al reiniciar Kodi el motor funciona.
@@ -167,6 +167,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 ---
 
 ## 6. Historial (lo último arriba)
+
+- **1.3.2 publicada como estable** (Codex, 20/12/2026, pedido expreso del usuario): corrige cierres posibles de Kodi en Android durante el arranque, la actualización o la entrada en Iris. **Causa concreta:** `tg/engine.py` copiaba la base de datos activa de TDLib y toda la caché `telegram/files` mientras TDLib seguía funcionando; además, el hilo de arranque podía quedar vivo al cerrar el servicio y `tg/tdclient.py` destruía el cliente nativo aunque el hilo lector no hubiese terminado. **Arreglo:** el arranque de TDLib se puede cancelar y esperar; el cliente nativo solo se destruye cuando termina el lector; la copia se hace después de parar TDLib, guarda solo `db` y `authorized.flag`, y elimina copias antiguas de `files`. Otro agente sustituyó accidentalmente el `navigator.py` activo por el archivo antiguo sin seguimiento de la raíz; se restauró exactamente el de la estable 1.3.1 y no forma parte del diff publicado. Validación: 95 pruebas pasan, incluidas las 5 nuevas de `tests/test_telegram_lifecycle.py`; construcción y ZIP estable correctos y sin repositorio beta; probado en Kodi 20.1 del PC con los archivos candidatos: arranca, entra en Iris, carga el menú y cierra normalmente. **No cambia** catálogos, listas, vistas ni reproducción. **Pendiente:** confirmar en Android el arranque, la actualización, la entrada en Iris y Telegram.
 
 - **1.3.1** publicada como estable (Claude, 19/12/2026, pedido por el usuario): mismo código que 1.3.1~beta3. Lo nuevo queda en la tabla de la sección 1 bis. **Sin probar al publicarla:** Telegram y AllDebrid con esta versión, la VontarX4 y la Mibox.
 
