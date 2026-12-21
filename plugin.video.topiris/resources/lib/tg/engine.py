@@ -25,6 +25,7 @@ class Engine(object):
         self._api = None
         self._boot_thread = None
         self._stop_boot = threading.Event()
+        self._streamed_lock = threading.Lock()
         self.streamed = set()
 
     # ------------------------------------------------------------------ rutas
@@ -42,43 +43,73 @@ class Engine(object):
     def backup_dir():
         return os.path.join(kodiutil.profile_path(), "telegram_backup")
 
+    @staticmethod
+    def _valid_backup(path):
+        return os.path.isfile(os.path.join(path, "authorized.flag")) \
+            and os.path.isdir(os.path.join(path, "db"))
+
+    def _recover_backup_swap(self):
+        """Termina o deshace un intercambio interrumpido de la copia."""
+        bak = self.backup_dir()
+        staged, previous = bak + ".new", bak + ".old"
+        try:
+            if self._valid_backup(bak):
+                shutil.rmtree(staged, ignore_errors=True)
+                shutil.rmtree(previous, ignore_errors=True)
+            else:
+                candidate = staged if self._valid_backup(staged) else \
+                    previous if self._valid_backup(previous) else ""
+                if candidate:
+                    shutil.rmtree(bak, ignore_errors=True)
+                    os.rename(candidate, bak)
+                for path in (staged, previous):
+                    if path != candidate:
+                        shutil.rmtree(path, ignore_errors=True)
+            # Versiones anteriores podían guardar aquí toda la caché multimedia.
+            shutil.rmtree(os.path.join(bak, "files"), ignore_errors=True)
+        except (OSError, shutil.Error) as exc:
+            kodiutil.log("Telegram: no se pudo recuperar el intercambio de la copia: %s" % exc)
+
     def _save_backup(self):
         """Copia la base de datos de sesión después de parar TDLib.
 
         ``files`` es caché de descargas, no la sesión: copiarla duplicaba vídeos y
         podía llenar o bloquear el almacenamiento de los Android TV.
         """
-        bak_flag = os.path.join(self.backup_dir(), "authorized.flag")
+        bak = self.backup_dir()
+        staged, previous = bak + ".new", bak + ".old"
         try:
-            base, bak = self.session_dir(), self.backup_dir()
+            base = self.session_dir()
             src_db = os.path.join(base, "db")
             if not os.path.isfile(self._flag()) or not os.path.isdir(src_db):
                 return
-            if not os.path.isdir(bak):
-                os.makedirs(bak)
-            # La bandera se copia al final: nunca se restaura una copia incompleta.
+            # La copia anterior sigue válida mientras se construye la nueva.
+            shutil.rmtree(staged, ignore_errors=True)
+            os.makedirs(staged)
+            shutil.copytree(src_db, os.path.join(staged, "db"))
+            shutil.copy2(self._flag(), os.path.join(staged, "authorized.flag"))
+
+            # El cambio de nombres ocurre en el mismo almacenamiento. Si se corta
+            # entre ambos pasos, _recover_backup_swap conserva .new o .old.
+            shutil.rmtree(previous, ignore_errors=True)
+            if os.path.exists(bak):
+                os.rename(bak, previous)
             try:
-                os.remove(bak_flag)
+                os.rename(staged, bak)
             except OSError:
-                pass
-            shutil.rmtree(os.path.join(bak, "db"), ignore_errors=True)
-            shutil.rmtree(os.path.join(bak, "files"), ignore_errors=True)  # copia antigua innecesaria
-            shutil.copytree(src_db, os.path.join(bak, "db"))
-            shutil.copy2(self._flag(), bak_flag)
+                if os.path.exists(previous) and not os.path.exists(bak):
+                    os.rename(previous, bak)
+                raise
+            shutil.rmtree(previous, ignore_errors=True)
         except (OSError, shutil.Error) as exc:
-            try:
-                os.remove(bak_flag)
-            except OSError:
-                pass
+            shutil.rmtree(staged, ignore_errors=True)
             kodiutil.log("Telegram: no se pudo guardar la copia de la sesión: %s" % exc)
 
     def _restore_if_lost(self):
         """Si la sesión activa falta y hay copia de seguridad, la devuelve antes de arrancar TDLib."""
+        self._recover_backup_swap()
         bak = self.backup_dir()
-        # Versiones anteriores copiaban aquí toda la caché multimedia.
-        shutil.rmtree(os.path.join(bak, "files"), ignore_errors=True)
-        has_backup = os.path.isfile(os.path.join(bak, "authorized.flag")) \
-            and os.path.isdir(os.path.join(bak, "db"))
+        has_backup = self._valid_backup(bak)
         has_active = os.path.isfile(self._flag()) and os.path.isdir(os.path.join(self.session_dir(), "db"))
         restored = False
         if has_backup and not has_active:
@@ -259,7 +290,8 @@ class Engine(object):
             if not any(os.path.exists(os.path.join(base, s)) for s in ("db", "files")):
                 break
             time.sleep(0.25)
-        shutil.rmtree(self.backup_dir(), ignore_errors=True)  # desconectar borra también la copia
+        for path in (self.backup_dir(), self.backup_dir() + ".new", self.backup_dir() + ".old"):
+            shutil.rmtree(path, ignore_errors=True)  # desconectar borra también las copias temporales
         return True
 
     # ------------------------------------------------------------------ búsqueda
@@ -361,8 +393,10 @@ class Engine(object):
         return media
 
     def download_from(self, file_id, offset):
-        self.streamed.add(int(file_id))
-        self._need().call({"@type": "downloadFile", "file_id": int(file_id), "priority": 32,
+        file_id = int(file_id)
+        with self._streamed_lock:
+            self.streamed.add(file_id)
+        self._need().call({"@type": "downloadFile", "file_id": file_id, "priority": 32,
                            "offset": int(offset), "limit": 0, "synchronous": False}, timeout=15)
 
     def ready_bytes(self, file_id, offset):
@@ -370,16 +404,18 @@ class Engine(object):
         return int(res.get("size") or 0)
 
     def forget_streamed(self):
-        if not self.client:
+        with self._streamed_lock:
+            streamed = list(self.streamed)
             self.streamed.clear()
+        client = self.client
+        if not client:
             return
-        for fid in list(self.streamed):
+        for fid in streamed:
             try:
-                self.client.call({"@type": "cancelDownloadFile", "file_id": fid, "only_if_pending": False}, timeout=10)
-                self.client.call({"@type": "deleteFile", "file_id": fid}, timeout=10)
+                client.call({"@type": "cancelDownloadFile", "file_id": fid, "only_if_pending": False}, timeout=10)
+                client.call({"@type": "deleteFile", "file_id": fid}, timeout=10)
             except TdError:
                 pass
-        self.streamed.clear()
 
 
 ENGINE = Engine()

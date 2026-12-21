@@ -1,5 +1,16 @@
 # Cambios de Iris
 
+## 1.3.3
+Publicada desde 1.3.3~beta1:
+- Telegram: renovación y recuperación más seguras de la copia de la sesión, incluso si el dispositivo se apaga durante el cambio.
+- Telegram: las descargas temporales quedan protegidas frente a limpiezas simultáneas entre hilos.
+- Series: las novedades que ya están disponibles en plataformas de España aparecen primero, sin incluir fechas futuras; el resto continúa por popularidad.
+
+## 1.3.3~beta1
+- Telegram: al renovar la copia de la sesión, la copia anterior se conserva hasta que la nueva está completa. Si el dispositivo se apaga durante el cambio, Iris recupera la copia válida al arrancar.
+- Telegram: la limpieza de vídeos temporales queda protegida entre hilos para no olvidar una descarga que empiece al mismo tiempo.
+- Series: las novedades que ya están disponibles en plataformas de España aparecen primero, ordenadas de más nueva a más antigua. Las fechas futuras no cuentan y el resto del catálogo continúa después por popularidad.
+
 ## 1.3.2
 - Android: cierre más seguro de Telegram/TDLib al arrancar, actualizar o cerrar Kodi. Iris espera a que terminen sus hilos antes de liberar la librería nativa.
 - La copia de seguridad de Telegram se hace después de parar TDLib y guarda solo la sesión. Ya no duplica la caché de vídeos descargados.

@@ -258,7 +258,7 @@ def main_menu():
     add_dir("[B]Estrenos[/B]", url(action="cat", name="estrenos"), kodiutil.media("estrenos"),
             plot="Películas del último año con enlaces, las más nuevas primero.", context=settings)
     add_dir("[B]Series[/B]", url(action="catmenu", name="series"), kodiutil.media("series"),
-            plot="Series con enlaces, de la más popular a la menos.", context=settings)
+            plot="Series con enlaces; primero las más nuevas disponibles en España.", context=settings)
     add_dir("[B]Buscar película o serie[/B]", url(action="search_menu"), kodiutil.media("search"),
             plot="Busca entre las películas y series con enlaces.", context=settings)
     finish(cache=False, view=VIEW_BIG_LIST)

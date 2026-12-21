@@ -7,7 +7,7 @@ títulos tienen enlaces y deja tres listas listas para el add-on:
 
     movies.json    películas con enlaces (por popularidad)
     estrenos.json  películas con enlaces, por su última llegada a España (cine o plataformas)
-    series.json    series con enlaces en el 1x01 (por popularidad)
+    series.json    series con enlaces en el 1x01; primero las nuevas disponibles en España
 
 Es incremental: state.json recuerda todo lo comprobado.
   - Un título con enlaces se recuerda siempre (no se vuelve a preguntar).
@@ -163,6 +163,28 @@ def movie_info(movie_id):
         return None
 
 
+def series_info(series_id):
+    """Ficha y plataformas por país de una serie (None si TMDB falla)."""
+    try:
+        return tmdb("/tv/%s" % series_id, append_to_response="watch/providers")
+    except Exception as exc:
+        print("  TMDB serie %s falló: %s" % (series_id, exc), flush=True)
+        return None
+
+
+def spain_series_date(info, today):
+    """Estreno de una serie que ya está disponible por streaming en España.
+
+    TMDB/JustWatch indica la disponibilidad actual por país, pero no la fecha en la
+    que llegó al catálogo español. Por eso se usa su fecha de estreno únicamente
+    después de confirmar que hoy está disponible en España, y nunca una fecha futura.
+    """
+    providers = ((info.get("watch/providers") or {}).get("results") or {}).get("ES") or {}
+    available = any(providers.get(kind) for kind in ("flatrate", "free", "ads"))
+    date = release_of(info)
+    return date if available and date and date <= today.isoformat() else ""
+
+
 def spain_releases(today):
     """Estrenos de los últimos meses en España, en cines y en plataformas."""
     rows, seen = [], set()
@@ -185,6 +207,16 @@ def spain_releases(today):
     return out
 
 
+def spain_series_releases(today):
+    """Series nuevas que ya se pueden ver en plataformas de España."""
+    rows = discover("tv", {"watch_region": "ES", "with_watch_monetization_types": "flatrate|free|ads",
+                           "sort_by": "first_air_date.desc",
+                           "first_air_date.gte": days_ago(today, NEW_DAYS),
+                           "first_air_date.lte": today.isoformat()}, SPAIN_PAGES)
+    return [(row, release_of(row)) for row in rows
+            if release_of(row) and release_of(row) <= today.isoformat()]
+
+
 def refresh_spain(state, today):
     """Pone al día la fecha de España de las películas recientes que ya tienen enlaces."""
     recent = [v for v in state.values() if v.get("ok") and (v.get("row") or {}).get("media_type") == "movie"
@@ -194,6 +226,22 @@ def refresh_spain(state, today):
             if info:
                 entry["es"] = spain_date(info, today)
     print("Fechas de España: %d películas revisadas" % len(recent), flush=True)
+
+
+def refresh_spain_series(state, today):
+    """Confirma que las series recientes guardadas siguen disponibles en España."""
+    recent = [v for v in state.values() if v.get("ok") and (v.get("row") or {}).get("media_type") == "tv"
+              and release_of(v["row"]) >= days_ago(today, MAX_AGE)]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for entry, info in zip(recent, pool.map(lambda v: series_info(v["row"]["id"]), recent)):
+            if info is None:
+                continue  # si TMDB falla, se conserva la última comprobación válida
+            date = spain_series_date(info, today)
+            if date:
+                entry["es"] = date
+            else:
+                entry.pop("es", None)
+    print("Disponibilidad en España: %d series revisadas" % len(recent), flush=True)
 
 
 def release_of(row):
@@ -265,7 +313,9 @@ def main():
     print("Estado anterior: %d títulos (%d con enlaces)" % (len(state), sum(1 for v in state.values() if v.get("ok"))), flush=True)
 
     spain = spain_releases(today)
+    spain_series = spain_series_releases(today)
     spain_dates = {"movie:%s" % row["id"]: date for row, date in spain}
+    spain_dates.update({"tv:%s" % row["id"]: date for row, date in spain_series})
     plan = [
         ("estrenos", "movie", {"sort_by": "primary_release_date.desc",
                                "primary_release_date.lte": today.isoformat(),
@@ -275,8 +325,13 @@ def main():
         ("series", "tv", {"sort_by": "popularity.desc", "vote_count.gte": 30}, args.series_pages),
     ]
     queues, seen = [], set()
-    for name, kind, params, pages in [("estrenos en España", "movie", None, 0)] + plan:
-        rows = [row for row, _ in spain] if params is None else discover(kind, params, pages)
+    regional = [("estrenos en España", "movie", [row for row, _ in spain]),
+                ("series disponibles en España", "tv", [row for row, _ in spain_series])]
+    sources = regional + [(name, kind, None) for name, kind, _params, _pages in plan]
+    plan_by_name = {name: (params, pages) for name, _kind, params, pages in plan}
+    for name, kind, ready_rows in sources:
+        params, pages = plan_by_name.get(name, (None, 0))
+        rows = ready_rows if ready_rows is not None else discover(kind, params, pages)
         queue = []
         todo = 0
         for row in rows:
@@ -284,6 +339,8 @@ def main():
             entry = state.get(key)
             if entry and entry.get("ok"):
                 entry["row"] = row  # datos al día (popularidad, póster, sinopsis)
+                if key in spain_dates:
+                    entry["es"] = spain_dates[key]
             if key in seen:
                 continue
             seen.add(key)
@@ -293,6 +350,7 @@ def main():
         print("%s: %d títulos en TMDB, %d por comprobar" % (name, len(rows), todo), flush=True)
         queues.append(queue)
     refresh_spain(state, today)
+    refresh_spain_series(state, today)
 
     # Se reparten por turnos (estreno, película, serie...) para que las tres listas crezcan a la vez.
     pending = [item for group in itertools.zip_longest(*queues) for item in group if item]
@@ -375,6 +433,14 @@ def write_lists(state, folder, today, extra=None):
         rest = sorted((r for r in movies if r["id"] not in listed and release_of(r)
                        and release_of(r) <= today.isoformat()), key=release_of, reverse=True)
         estrenos += rest[:MIN_PER_LIST - len(estrenos)]
+    # Series: las nuevas que ya están disponibles en España van delante, de más
+    # reciente a más antigua. El resto conserva el orden por popularidad.
+    series_spain = {v["row"]["id"]: v.get("es") or "" for v in state.values()
+                    if v.get("ok") and (v.get("row") or {}).get("media_type") == "tv"}
+    available = sorted((r for r in series if days_ago(today, 365) <= series_spain.get(r["id"], "")
+                        <= today.isoformat()), key=lambda r: series_spain[r["id"]], reverse=True)
+    available_ids = {r["id"] for r in available}
+    series = available + [r for r in series if r["id"] not in available_ids]
     for name, rows in (("movies", movies), ("estrenos", estrenos), ("series", series)):
         save(os.path.join(folder, name + ".json"), rows)
     info = {"updated": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),

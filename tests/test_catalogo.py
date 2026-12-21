@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Pruebas del orden de Estrenos (tools/build_catalog.py), sin red."""
+"""Pruebas del orden regional del catálogo (tools/build_catalog.py), sin red."""
 import datetime
 import importlib
 import json
@@ -58,6 +58,69 @@ class EstrenosTests(unittest.TestCase):
         finally:
             shutil.rmtree(folder)
         self.assertEqual(ids, [3, 4, 2, 1, 5])
+
+    def test_series_disponibles_en_espana_primero(self):
+        def entry(i, date, spain, pop):
+            out = {"ok": True, "row": {"id": i, "media_type": "tv", "first_air_date": date,
+                                        "popularity": pop}}
+            if spain:
+                out["es"] = spain
+            return out
+        state = {str(i): entry(i, *rest) for i, *rest in (
+            (1, "2020-01-01", "", 100),
+            (2, "2026-11-20", "2026-11-20", 5),
+            (3, "2026-12-10", "2026-12-10", 1),
+            (4, "2027-01-02", "2027-01-02", 90),
+            (5, "2025-01-01", "2025-01-01", 80))}
+        folder = tempfile.mkdtemp()
+        try:
+            self.b.write_lists(state, folder, TODAY)
+            with open(os.path.join(folder, "series.json"), encoding="utf-8") as fh:
+                ids = [r["id"] for r in json.load(fh)]
+        finally:
+            shutil.rmtree(folder)
+        self.assertEqual(ids, [3, 2, 1, 4, 5])
+
+    def test_serie_solo_cuenta_si_esta_disponible_y_estrenada(self):
+        def tv(date, available):
+            out = {"first_air_date": date, "watch/providers": {"results": {"ES": {}}}}
+            if available:
+                out["watch/providers"]["results"]["ES"]["flatrate"] = [{"provider_name": "Netflix"}]
+            return out
+        self.assertEqual(self.b.spain_series_date(tv("2026-12-10", True), TODAY), "2026-12-10")
+        self.assertEqual(self.b.spain_series_date(tv("2027-01-10", True), TODAY), "")
+        self.assertEqual(self.b.spain_series_date(tv("2026-12-10", False), TODAY), "")
+
+    def test_busqueda_de_series_usa_region_espana_y_no_futuras(self):
+        calls = []
+        original = self.b.discover
+        try:
+            self.b.discover = lambda kind, params, pages: calls.append((kind, params, pages)) or []
+            self.b.spain_series_releases(TODAY)
+        finally:
+            self.b.discover = original
+        kind, params, _pages = calls[0]
+        self.assertEqual(kind, "tv")
+        self.assertEqual(params["watch_region"], "ES")
+        self.assertEqual(params["with_watch_monetization_types"], "flatrate|free|ads")
+        self.assertEqual(params["first_air_date.lte"], TODAY.isoformat())
+
+    def test_revision_quita_solo_disponibilidad_confirmada(self):
+        def entry(i, spain):
+            return {"ok": True, "es": spain,
+                    "row": {"id": i, "media_type": "tv", "first_air_date": "2026-10-01"}}
+        state = {"tv:1": entry(1, "2026-10-01"), "tv:2": entry(2, "2026-10-01")}
+        original = self.b.series_info
+        try:
+            # La 1 ya no está disponible; la consulta de la 2 falla y debe conservarse.
+            self.b.series_info = lambda series_id: (
+                {"first_air_date": "2026-10-01", "watch/providers": {"results": {"ES": {}}}}
+                if series_id == 1 else None)
+            self.b.refresh_spain_series(state, TODAY)
+        finally:
+            self.b.series_info = original
+        self.assertNotIn("es", state["tv:1"])
+        self.assertEqual(state["tv:2"]["es"], "2026-10-01")
 
 
 if __name__ == "__main__":

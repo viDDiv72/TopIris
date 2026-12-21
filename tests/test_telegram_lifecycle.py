@@ -94,6 +94,36 @@ class TelegramLifecycleTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(active, "files")))
         self.assertFalse(os.path.exists(os.path.join(backup, "files")))
 
+    def test_una_copia_fallida_conserva_la_anterior(self):
+        active = os.path.join(self.tmp.name, "telegram")
+        backup = os.path.join(self.tmp.name, "telegram_backup")
+        self._write(os.path.join(active, "authorized.flag"))
+        self._write(os.path.join(active, "db", "session.bin"), "new-session")
+        self._write(os.path.join(backup, "authorized.flag"))
+        self._write(os.path.join(backup, "db", "session.bin"), "old-session")
+
+        instance = self.engine.Engine()
+        with mock.patch.object(self.engine.shutil, "copytree", side_effect=OSError("sin espacio")):
+            instance._save_backup()
+
+        self.assertEqual(self._read(os.path.join(backup, "db", "session.bin")), "old-session")
+        self.assertTrue(os.path.isfile(os.path.join(backup, "authorized.flag")))
+        self.assertFalse(os.path.exists(backup + ".new"))
+
+    def test_recupera_una_copia_si_el_intercambio_se_interrumpe(self):
+        previous = os.path.join(self.tmp.name, "telegram_backup.old")
+        self._write(os.path.join(previous, "authorized.flag"))
+        self._write(os.path.join(previous, "db", "session.bin"), "old-session")
+
+        instance = self.engine.Engine()
+        instance._restore_if_lost()
+
+        active = os.path.join(self.tmp.name, "telegram")
+        backup = os.path.join(self.tmp.name, "telegram_backup")
+        self.assertEqual(self._read(os.path.join(active, "db", "session.bin")), "old-session")
+        self.assertTrue(os.path.isfile(os.path.join(backup, "authorized.flag")))
+        self.assertFalse(os.path.exists(previous))
+
     def test_cerrar_cancela_un_arranque_a_medias(self):
         client = FakeClient()
         instance = self.engine.Engine()
@@ -130,6 +160,27 @@ class TelegramLifecycleTests(unittest.TestCase):
         self.assertFalse(client.stop())
         api.destroy.assert_not_called()
         self.assertIsNotNone(client._handle)
+
+    def test_limpiar_cache_no_olvida_una_descarga_nueva(self):
+        instance = self.engine.Engine()
+        instance.streamed.add(1)
+
+        class Client(object):
+            def __init__(self):
+                self.calls = []
+
+            def call(self, payload, timeout=0):
+                self.calls.append(payload)
+                if payload["@type"] == "cancelDownloadFile":
+                    with instance._streamed_lock:
+                        instance.streamed.add(2)
+
+        client = Client()
+        instance.client = client
+        instance.forget_streamed()
+
+        self.assertEqual(instance.streamed, {2})
+        self.assertEqual({call["file_id"] for call in client.calls}, {1})
 
 
 if __name__ == "__main__":
