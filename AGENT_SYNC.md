@@ -70,7 +70,7 @@ Add-on de vídeo para Kodi (antes «Top Iris»; el usuario lo renombró a **Iris
 - Catálogo y fichas: TMDB en español.
 - Enlaces: **Torrentio**, **Peerflix** (torrents) y **Telegram** (sesión TDLib del usuario).
 - Los torrents se reproducen con Elementum. Si el usuario ha vinculado **AllDebrid** (opcional), se prueba primero ahí y, si no lo tiene, sigue Elementum.
-- Solo enlaces con peers y calidades 4K, 1080p y 720p. Excepción: con AllDebrid vinculado, los torrents sin peers salen al final de la lista.
+- Solo enlaces con peers y calidades 4K, 1080p y 720p. Excepción: con AllDebrid vinculado, los torrents sin peers que AllDebrid ya tiene salen al final de la lista (desde la 1.3.4~beta2 se comprueba antes de enseñarlos).
 - De cada fuente y calidad quedan **2 enlaces como máximo** (los de más peers). Cada enlace va por separado, con su fuente delante.
 - Menú principal: **Películas, Estrenos, Series, Buscar película o serie**. Los Ajustes (solo Telegram y AllDebrid) están en la pulsación larga.
 - Listas de **200 pósters por página**, con flechas «« Anterior» y «Siguiente »» al final.
@@ -117,7 +117,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 **Estado a 20/12/2026:**
 - **Estable:** Iris **1.3.3** (release `v1.3.3`, Pages y canal Estable confirmados). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
 - **Sin trabajo en curso.** `catalog.yml` 50775965540 está regenerando en segundo plano las listas con el nuevo orden regional de Series.
-- **Última beta:** 1.3.4~beta1 (cierre del servicio al actualizar Iris). La siguiente será **1.3.4~beta2**.
+- **Última beta:** 1.3.4~beta2 (enlaces sin peers comprobados en AllDebrid antes de enseñarlos; incluye la beta1). La siguiente será **1.3.4~beta3**.
+- **Sin probar con cuenta real (el usuario pidió publicarla sin probar):** la comprobación de AllDebrid de la 1.3.4~beta2. En el PC AllDebrid no está vinculado.
 - **Cierres de Kodi, vigilar:** Kodi 20.1 se cerró dos veces en las pruebas del 19/12/2026 (una con la 1.3.0 y otra con la beta2), las dos mientras recargaba la lista tras parar un torrent. Lo más probable es que sea la misma doble carga (ver historial de la beta3), pero no está demostrado: Iris repara la lista, no evita la doble carga.
 - **Propuesto y sin hacer (puntos 4 a 7 de las mejoras):** comprobar series más allá del 1x01, no esperar tanto a Telegram, (marcar los capítulos sin estrenar ya está en la 1.3.1~beta2).
 - **Pendiente de probar por el usuario:** siguiente capítulo automático con Telegram y con AllDebrid; favoritos y sesión de Telegram en la VontarX4 y la Mibox.
@@ -168,6 +169,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 ---
 
 ## 6. Historial (lo último arriba)
+
+- **1.3.4~beta2** (Claude, 22/12/2026, aprobado por el usuario, que eligió «comprobarlos antes» y pidió **publicarla sin probar**): con Megalodon 2 los enlaces «sin peers · AllDebrid» fallaban siempre, porque AllDebrid no los tenía y Iris no lo sabía hasta pulsarlos. Ahora `navigator.gather()` llama a `alldebrid.keep_cached()`: pregunta por los sin peers (4 a la vez, 10 s como máximo; si no contesta a tiempo no se enseñan) con `alldebrid.has()`, que los añade a la cuenta, mira `ready` y, en series, que `pick_file()` encuentre el capítulo, y luego los quita con `_drop_own()` solo si los acaba de añadir Iris (`uploadDate` < 5 min). `_wait_ready()` usa ahora `_drop_own()` (mismo comportamiento). 4 pruebas nuevas en `tests/test_alldebrid.py`, 110 en total. Probado en el Kodi del PC **sin AllDebrid**: mismos enlaces que antes. **Sin probar:** con una cuenta de AllDebrid real (cuánto tarda la lista, que no quede nada en la cuenta, que los que salen arranquen), Android.
 
 - **1.3.4~beta1** (Claude, 22/12/2026, aprobado por el usuario, toca el cierre de Telegram): el usuario vio otra vez cerrarse Kodi en Android al actualizarse Iris, en dos casas. **Causa** (reproducida 6 de 6 en el PC apagando y encendiendo Iris, que para el servicio como una actualización): al parar el servicio, `ENGINE.shutdown()` → `_save_backup()` → `kodiutil.profile_path()` → `xbmcaddon.Addon()` falla con «Unknown addon id» porque Kodi ya no reconoce el add-on; la excepción cortaba `main()` y `server.stop()` no se hacía, el hilo del servidor seguía vivo y Kodi mataba el servicio a los 5 s («script didn't stop in 5 seconds - let's kill it»). **Arreglo:** `kodiutil._folder()` apunta las carpetas la primera vez (el servicio lo hace al arrancar) y, si `Addon()` falla, usa `special://profile/addon_data/plugin.video.topiris/` o `special://home/addons/plugin.video.topiris/`; `service.close_all()` hace cada paso del cierre aunque falle otro. No usar `xbmcaddon.Addon()` en el cierre. Nuevo `tests/test_cierre.py` (4 pruebas), 106 en total. Probado en el Kodi del PC: 6 cierres sin «kill it», sin errores, copia de Telegram guardada y Telegram listo al volver a arrancar; salir de Kodi limpio; menús, vistas, enlaces y reproducción igual. **Ojo:** la actualización a esta versión la para todavía el código viejo, así que esa vez aún puede fallar; desde la siguiente ya no. **Sin probar:** actualización de verdad desde el repositorio, Android (VontarX4, Mibox).
 

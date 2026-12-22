@@ -5,6 +5,7 @@ No busca títulos (de eso se encargan Torrentio y Peerflix). La cuenta se vincul
 código en alldebrid.com/pin, así que nunca se escribe la clave con el mando. La clave se
 guarda en la carpeta de datos de Iris y solo se envía a api.alldebrid.com.
 """
+import concurrent.futures
 import json
 import re
 import time
@@ -21,6 +22,8 @@ TIMEOUT = 15
 READY_WAIT = 6         # segundos que se espera a que un torrent ya guardado aparezca como listo
 DELAYED_WAIT = 30
 OWN_UPLOAD = 300       # solo se borra de la cuenta lo que se acaba de añadir
+CHECK_WAIT = 10        # segundos como máximo para comprobar los enlaces sin peers
+CHECK_AT_ONCE = 4      # preguntas a la vez, para no saturar AllDebrid
 _CAP = re.compile(r"cap(?:itulo)?[ ._-]*(\d{1,2})(\d{2})(?!\d)", re.I)   # «Cap.508» = 5x08
 _SAMPLE = re.compile(r"\b(sample|trailer|extras?|featurette)\b", re.I)
 _BAD_ACCOUNT = ("AUTH_BAD_APIKEY", "AUTH_MISSING_APIKEY")
@@ -165,12 +168,18 @@ def _wait_ready(magnet_id):
         if code > 4 or code == 1 or time.time() >= deadline:
             break
         time.sleep(1.5)
-    if abs(time.time() - int(info.get("uploadDate") or 0)) < OWN_UPLOAD:
-        try:
-            _call("v4/magnet/delete", {"id": magnet_id})
-        except AllDebridError:
-            pass
+    _drop_own(magnet_id, info)
     return False
+
+
+def _drop_own(magnet_id, info=None):
+    """Lo quita de la cuenta solo si lo acaba de añadir Iris (lo del usuario no se toca)."""
+    try:
+        info = info if info is not None else _status(magnet_id)
+        if abs(time.time() - int(info.get("uploadDate") or 0)) < OWN_UPLOAD:
+            _call("v4/magnet/delete", {"id": magnet_id})
+    except AllDebridError:
+        pass
 
 
 def _flatten(nodes):
@@ -220,6 +229,46 @@ def _unlock(link):
         if data.get("status") == 3:
             break
     raise AllDebridError("AllDebrid no ha podido preparar el enlace")
+
+
+def has(magnet, season=None, episode=None, filename=""):
+    """True si AllDebrid ya tiene el torrent guardado (y, en series, el capítulo).
+
+    Para saberlo hay que añadirlo a la cuenta; lo que añade Iris para preguntar se quita
+    enseguida. Al reproducirlo se vuelve a añadir y, como ya lo tiene, sale al momento."""
+    uploaded = (_call("v4/magnet/upload", {"magnets[]": magnet}).get("magnets") or [{}])[0]
+    if uploaded.get("error"):
+        _fail(uploaded["error"])
+    magnet_id = uploaded.get("id")
+    if not magnet_id:
+        return False
+    try:
+        if not uploaded.get("ready"):
+            return False
+        answer = (_call("v4/magnet/files", {"id[]": magnet_id}).get("magnets") or [{}])[0]
+        return not answer.get("error") and bool(pick_file(list(_flatten(answer.get("files"))), season, episode, filename))
+    finally:
+        _drop_own(magnet_id)
+
+
+def keep_cached(items, season, episode, magnet_of):
+    """De los torrents sin peers, solo los que AllDebrid ya tiene: así no se enseñan enlaces
+    que van a fallar. Los que no contestan a tiempo tampoco se enseñan."""
+    def ask(item):
+        try:
+            return has(magnet_of(item), season, episode, item.get("release") or "")
+        except AllDebridError as exc:
+            kodiutil.log("AllDebrid: no se pudo comprobar un enlace sin peers (%s)" % exc)
+            return False
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=CHECK_AT_ONCE)
+    try:
+        jobs = [pool.submit(ask, item) for item in items]
+        concurrent.futures.wait(jobs, timeout=CHECK_WAIT)
+        keep = [item for item, job in zip(items, jobs) if job.done() and not job.cancelled() and job.result()]
+    finally:
+        pool.shutdown(wait=False)
+    kodiutil.log("AllDebrid: tiene %d de %d enlaces sin peers" % (len(keep), len(items)))
+    return keep
 
 
 def resolve(magnet, season=None, episode=None, filename=""):

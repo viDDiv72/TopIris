@@ -785,6 +785,11 @@ def gather(row, season=None, episode=None):
     tg_thread.start()
     torrents, hidden, errors = torrent_finder.find(
         kind, tmdb.imdb_of(row), season, episode, with_dead=alldebrid.connected())
+    dead = [x for x in torrents if x.get("dead")]
+    if dead:
+        cached = alldebrid.keep_cached(dead, season, episode, torrent_finder.magnet)
+        hidden += len(dead) - len(cached)
+        torrents = [x for x in torrents if not x.get("dead")] + cached
     tg_thread.join(90)
     # Telegram viene ordenado por parecido con el título y tamaño: quedan los mejores de cada calidad.
     tg_items = torrent_finder.best_per_quality(list(tg_items), lambda x: "Telegram")
