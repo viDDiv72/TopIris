@@ -58,6 +58,8 @@ El usuario habla en castellano y quiere respuestas en castellano, con lenguaje s
 | Aviso a falta de 1 minuto con «Ver ahora» y «Seguir viendo»; si no se toca, el siguiente se pone solo al terminar | `next_notice.py`, `topiris-next.xml`, `service.py` | No sale en películas ni en el último capítulo |
 | Al parar un vídeo la lista de detrás queda entera | `list_guard.py`, `navigator._add_item` | Toda fila pasa por `_add_item()`, o recargaría sin motivo. Lo vigila `tests/test_lista_completa.py` |
 | Series: primero las novedades ya disponibles en plataformas de España; nunca fechas futuras; después el resto por popularidad | `tools/build_catalog.py` | La disponibilidad regional se confirma con TMDB/JustWatch. Si TMDB falla, conservar la última comprobación válida |
+| Al actualizar o desactivar Iris, el servicio se cierra entero, sin que Kodi lo mate | `kodiutil._folder`, `service.close_all` | En el cierre no usar `xbmcaddon.Addon()` (falla con «Unknown addon id»). Lo vigila `tests/test_cierre.py` |
+| Con AllDebrid, los enlaces sin peers solo salen si AllDebrid ya los tiene; lo añadido para preguntar se quita | `alldebrid.keep_cached`, `alldebrid.has`, `navigator.gather` | Nunca borrar de la cuenta lo que no acaba de añadir Iris. Lo vigila `tests/test_alldebrid.py`. Sin probar aún con cuenta real |
 
 Cuando el usuario apruebe algo nuevo y pase a estable, añádelo a esta tabla.
 
@@ -115,10 +117,10 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
 **Estado a 20/12/2026:**
-- **Estable:** Iris **1.3.3** (release `v1.3.3`, Pages y canal Estable confirmados). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
+- **Estable:** Iris **1.3.4** (release `v1.3.4`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
 - **Sin trabajo en curso.** `catalog.yml` 50775965540 está regenerando en segundo plano las listas con el nuevo orden regional de Series.
-- **Última beta:** 1.3.4~beta2 (enlaces sin peers comprobados en AllDebrid antes de enseñarlos; incluye la beta1). La siguiente será **1.3.4~beta3**.
-- **Sin probar con cuenta real (el usuario pidió publicarla sin probar):** la comprobación de AllDebrid de la 1.3.4~beta2. En el PC AllDebrid no está vinculado.
+- **Última beta:** 1.3.4~beta2 (ya es la estable 1.3.4). La siguiente será **1.3.5~beta1**.
+- **Sin probar con cuenta real (el usuario pidió publicarla sin probar, y después pasarla a estable):** la comprobación de AllDebrid de la 1.3.4. En el PC AllDebrid no está vinculado.
 - **Cierres de Kodi, vigilar:** Kodi 20.1 se cerró dos veces en las pruebas del 19/12/2026 (una con la 1.3.0 y otra con la beta2), las dos mientras recargaba la lista tras parar un torrent. Lo más probable es que sea la misma doble carga (ver historial de la beta3), pero no está demostrado: Iris repara la lista, no evita la doble carga.
 - **Propuesto y sin hacer (puntos 4 a 7 de las mejoras):** comprobar series más allá del 1x01, no esperar tanto a Telegram, (marcar los capítulos sin estrenar ya está en la 1.3.1~beta2).
 - **Pendiente de probar por el usuario:** siguiente capítulo automático con Telegram y con AllDebrid; favoritos y sesión de Telegram en la VontarX4 y la Mibox.
@@ -169,6 +171,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 ---
 
 ## 6. Historial (lo último arriba)
+
+- **1.3.4** publicada como estable (Claude, 22/12/2026, pedido por el usuario): mismo código que 1.3.4~beta2 (incluye la beta1). Lo nuevo queda en la tabla de la sección 1 bis. **Sin probar al publicarla:** la comprobación de AllDebrid con cuenta real, una actualización real desde el repositorio y Android. La actualización de 1.3.3 a 1.3.4 la para todavía el código viejo, así que esa vez aún podría cerrarse Kodi.
 
 - **1.3.4~beta2** (Claude, 22/12/2026, aprobado por el usuario, que eligió «comprobarlos antes» y pidió **publicarla sin probar**): con Megalodon 2 los enlaces «sin peers · AllDebrid» fallaban siempre, porque AllDebrid no los tenía y Iris no lo sabía hasta pulsarlos. Ahora `navigator.gather()` llama a `alldebrid.keep_cached()`: pregunta por los sin peers (4 a la vez, 10 s como máximo; si no contesta a tiempo no se enseñan) con `alldebrid.has()`, que los añade a la cuenta, mira `ready` y, en series, que `pick_file()` encuentre el capítulo, y luego los quita con `_drop_own()` solo si los acaba de añadir Iris (`uploadDate` < 5 min). `_wait_ready()` usa ahora `_drop_own()` (mismo comportamiento). 4 pruebas nuevas en `tests/test_alldebrid.py`, 110 en total. Probado en el Kodi del PC **sin AllDebrid**: mismos enlaces que antes. **Sin probar:** con una cuenta de AllDebrid real (cuánto tarda la lista, que no quede nada en la cuenta, que los que salen arranquen), Android.
 

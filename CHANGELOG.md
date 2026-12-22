@@ -1,5 +1,10 @@
 # Cambios de Iris
 
+## 1.3.4
+Publicada desde las betas 1.3.4~beta1 y beta2:
+- Al actualizarse Iris, su servicio se cierra entero. Antes se quedaba a medias y Kodi tenía que cerrarlo a la fuerza, lo que en Android podía cerrar Kodi.
+- AllDebrid: los enlaces «sin peers · AllDebrid» solo salen si AllDebrid ya los tiene.
+
 ## 1.3.4~beta2
 - AllDebrid: los enlaces «sin peers · AllDebrid» solo salen si AllDebrid ya los tiene. Antes salían siempre y, si no los tenía, fallaban al pulsarlos.
 
