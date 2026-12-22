@@ -20,12 +20,31 @@ def addon():
     return xbmcaddon.Addon(ADDON_ID)
 
 
+# Carpetas del add-on, apuntadas la primera vez. Mientras Kodi actualiza o desactiva Iris,
+# xbmcaddon.Addon() falla («Unknown addon id») y el servicio, al cerrarse, aún necesita la
+# carpeta de datos (copia de Telegram). Si fallaba, el cierre se quedaba a medias y Kodi
+# tenía que matar el servicio, lo que en Android puede cerrar Kodi entero.
+_PATHS = {}
+_FALLBACK = {"path": "special://home/addons/%s/" % ADDON_ID,
+             "profile": "special://profile/addon_data/%s/" % ADDON_ID}
+
+
+def _folder(kind):
+    if kind not in _PATHS:
+        try:
+            raw = addon().getAddonInfo(kind)
+        except RuntimeError:
+            raw = _FALLBACK[kind]
+        _PATHS[kind] = xbmcvfs.translatePath(raw)
+    return _PATHS[kind]
+
+
 def addon_path():
-    return xbmcvfs.translatePath(addon().getAddonInfo("path"))
+    return _folder("path")
 
 
 def profile_path():
-    path = xbmcvfs.translatePath(addon().getAddonInfo("profile"))
+    path = _folder("profile")
     if not os.path.isdir(path):
         try:
             os.makedirs(path)

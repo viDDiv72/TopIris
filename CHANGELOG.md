@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.3.4~beta1
+- Al actualizarse Iris, su servicio se cierra entero. Antes se quedaba a medias y Kodi tenía que cerrarlo a la fuerza, lo que en Android podía cerrar Kodi.
+
 ## 1.3.3
 Publicada desde 1.3.3~beta1:
 - Telegram: renovación y recuperación más seguras de la copia de la sesión, incluso si el dispositivo se apaga durante el cambio.

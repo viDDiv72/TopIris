@@ -203,7 +203,18 @@ def update_tg_status(last):
     return last
 
 
+def close_all(*steps):
+    """Cierra todo aunque un paso falle: si uno se quedaba a medias, Kodi tenía que matar
+    el servicio al actualizar Iris, y en Android eso puede cerrar Kodi."""
+    for step in steps:
+        try:
+            step()
+        except Exception as exc:
+            kodiutil.log("Cierre: fallo en %s (%s)" % (getattr(step, "__name__", step), exc))
+
+
 def main():
+    kodiutil.profile_path()  # se apunta ahora: al actualizar Iris, Kodi ya no la sabe dar
     monitor = xbmc.Monitor()
     player = EndWatcher()
     server = LocalServer()
@@ -280,9 +291,7 @@ def main():
                 playing_tg, idle_since = False, None
         if monitor.waitForAbort(1):
             break
-    notice.close()
-    ENGINE.shutdown()
-    server.stop()
+    close_all(notice.close, ENGINE.shutdown, server.stop)
 
 
 if __name__ == "__main__":
