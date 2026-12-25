@@ -1,5 +1,11 @@
 # Cambios de Iris
 
+## 1.3.5
+Publicada desde 1.3.5~beta1:
+- Días de fútbol: si Torrentio no contesta, Iris lo nota en 5 segundos, deja de preguntarle 10 minutos y enseña los enlaces guardados de ese título, marcados como «guardado».
+- Si AllDebrid no contesta, Iris sigue directamente con Elementum durante 10 minutos.
+- AllDebrid: una respuesta rara al comprobar un enlace «sin peers» solo oculta ese enlace.
+
 ## 1.3.5~beta1
 - Días de fútbol: si Torrentio no contesta (en España se corta los días de partido de LaLiga), Iris lo nota en 5 segundos en vez de esperar 24, deja de preguntarle 10 minutos y enseña los enlaces que guardó la última vez que abriste ese título, marcados como «guardado».
 - Lo mismo con AllDebrid: si no contesta, Iris sigue directamente con Elementum durante 10 minutos.

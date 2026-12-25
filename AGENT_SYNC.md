@@ -59,6 +59,7 @@ El usuario habla en castellano y quiere respuestas en castellano, con lenguaje s
 | Al parar un vídeo la lista de detrás queda entera | `list_guard.py`, `navigator._add_item` | Toda fila pasa por `_add_item()`, o recargaría sin motivo. Lo vigila `tests/test_lista_completa.py` |
 | Series: primero las novedades ya disponibles en plataformas de España; nunca fechas futuras; después el resto por popularidad | `tools/build_catalog.py` | La disponibilidad regional se confirma con TMDB/JustWatch. Si TMDB falla, conservar la última comprobación válida |
 | Al actualizar o desactivar Iris, el servicio se cierra entero, sin que Kodi lo mate | `kodiutil._folder`, `service.close_all` | En el cierre no usar `xbmcaddon.Addon()` (falla con «Unknown addon id»). Lo vigila `tests/test_cierre.py` |
+| Si Torrentio o AllDebrid no contestan (cortes de LaLiga), no se hace esperar: 5 s para notarlo, 10 min sin preguntarle, enlaces guardados del título marcados «guardado», y AllDebrid se salta a Elementum | `net_guard.py`, `torrent_finder._query`, `torrent_finder._use_saved`, `alldebrid._call` | Los errores del servidor (500, 429) se siguen reintentando como antes. Lo vigila `tests/test_cortes.py`. Sin probar en un corte real ni con AllDebrid real |
 | Con AllDebrid, los enlaces sin peers solo salen si AllDebrid ya los tiene; lo añadido para preguntar se quita | `alldebrid.keep_cached`, `alldebrid.has`, `navigator.gather` | Nunca borrar de la cuenta lo que no acaba de añadir Iris. Lo vigila `tests/test_alldebrid.py`. Sin probar aún con cuenta real |
 
 Cuando el usuario apruebe algo nuevo y pase a estable, añádelo a esta tabla.
@@ -117,9 +118,10 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
 **Estado a 20/12/2026:**
-- **Estable:** Iris **1.3.4** (release `v1.3.4`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
+- **Estable:** Iris **1.3.5** (release `v1.3.5`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
 - **Sin trabajo en curso.** `catalog.yml` 50775965540 está regenerando en segundo plano las listas con el nuevo orden regional de Series.
-- **Última beta:** **1.3.5~beta1** (cortes de Torrentio/AllDebrid y enlaces guardados), en el canal Beta, sin pasar a estable. La siguiente será 1.3.5~beta2.
+- **Última beta:** 1.3.5~beta1 (ya es la estable 1.3.5). La siguiente será **1.3.6~beta1**.
+- **Sin probar con cuenta real ni en un corte real:** lo de AllDebrid cortado de la 1.3.5 (solo pruebas automáticas) y un corte de verdad de LaLiga.
 - **Sin probar con cuenta real (el usuario pidió publicarla sin probar, y después pasarla a estable):** la comprobación de AllDebrid de la 1.3.4. En el PC AllDebrid no está vinculado.
 - **Cierres de Kodi, vigilar:** Kodi 20.1 se cerró dos veces en las pruebas del 19/12/2026 (una con la 1.3.0 y otra con la beta2), las dos mientras recargaba la lista tras parar un torrent. Lo más probable es que sea la misma doble carga (ver historial de la beta3), pero no está demostrado: Iris repara la lista, no evita la doble carga.
 - **Propuesto y sin hacer (puntos 4 a 7 de las mejoras):** comprobar series más allá del 1x01, no esperar tanto a Telegram, (marcar los capítulos sin estrenar ya está en la 1.3.1~beta2).
@@ -171,6 +173,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 ---
 
 ## 6. Historial (lo último arriba)
+
+- **1.3.5** publicada como estable (Claude, 25/12/2026, pedido por el usuario): mismo código que 1.3.5~beta1. Lo nuevo queda en la tabla de la sección 1 bis. **Sin probar al publicarla:** AllDebrid cortado con cuenta real, un corte real de LaLiga y Android.
 
 - **1.3.5~beta1** (Claude, 25/12/2026, aprobado por el usuario: «haz la 1 y 2»): en España, los días de partido de LaLiga las compañías cortan direcciones de Cloudflare (sábados y domingos tarde y noche, comprobado en prensa de diciembre de 2026). Torrentio y AllDebrid van por Cloudflare; Peerflix, Telegram, TMDB y GitHub no. Simulado en el PC, Torrentio cortado hacía esperar 24 s (2 intentos de 12 s) en cada ficha. **Cambios:** nuevo `net_guard.py`: antes de cada consulta se comprueba que se puede conectar (5 s como mucho; si conectó hace menos de 1 min no se repite) y, si no, el servicio queda marcado 10 min en la propiedad Home `topiris_down_<nombre>` (compartida entre pantallas). `torrent_finder`: `_get_json` lanza `Unreachable`; en `_query` un fallo de conexión (`_cut`) no se reintenta y marca el proveedor; los errores del servidor (500, 429) se reintentan como antes; `_quick_streams` respeta la marca. `_use_saved` guarda en `saved_links.json` lo que da cada proveedor por título (7 días, 100 títulos, 25 enlaces por proveedor, 5 trackers) y, si un proveedor no contesta, añade sus enlaces guardados con `saved=True` (etiqueta «guardado» en `navigator._torrent_label`) y el aviso dice «Torrentio no responde (enlaces guardados)». `alldebrid._call`: si está marcado o no conecta, falla al momento y se sigue con Elementum; un fallo de red lo marca. `alldebrid.keep_cached`: cualquier excepción inesperada solo oculta ese enlace. Nuevo `tests/test_cortes.py` (12 pruebas), 122 en total. **Probado en el Kodi del PC** con Torrentio apuntando a una IP que no contesta: Megalodon 2 en 5 s con los de Peerflix; Breaking Bad 1x05 sin esperar a Torrentio, con su enlace guardado marcado y el aviso; ese enlace guardado arrancó con Elementum. Sin corte, todo igual (mismos enlaces). **Sin probar:** AllDebrid cortado con cuenta real (solo pruebas automáticas), un corte real de LaLiga, Android.
 
