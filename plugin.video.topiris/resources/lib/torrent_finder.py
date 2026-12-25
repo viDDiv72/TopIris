@@ -240,7 +240,7 @@ def find(kind, imdb_id, season=None, episode=None, with_dead=False):
 
     minimum = max(1, kodiutil.setting_int("min_peers", 1))
     wanted = allowed_qualities()
-    alive = [x for x in unique if x["peers"] >= minimum and x["quality"] in wanted]
+    alive = drop_weak([x for x in unique if x["peers"] >= minimum and x["quality"] in wanted])
     hidden = len(unique) - len(alive)
 
     # De cada proveedor y calidad solo quedan los que más peers tienen (por defecto 2).
@@ -296,6 +296,17 @@ def _use_saved(key, asked, ok, bucket, errors):
 
 def per_quality():
     return max(1, kodiutil.setting_int("per_quality", 2))
+
+
+WEAK_PEERS = 3  # con menos peers un torrent casi nunca arranca (Elementum tarda un minuto en rendirse)
+
+
+def drop_weak(items):
+    """Quita los torrents con menos de WEAK_PEERS peers si su misma fuente tiene alguno con más.
+
+    Si una fuente solo tiene enlaces flojos, se quedan: mejor eso que nada. El orden no cambia."""
+    strong = {x["provider"] for x in items if x["peers"] >= WEAK_PEERS}
+    return [x for x in items if x["peers"] >= WEAK_PEERS or x["provider"] not in strong]
 
 
 def best_per_quality(items, group):

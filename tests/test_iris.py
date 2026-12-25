@@ -115,10 +115,41 @@ class FindTests(unittest.TestCase):
         self.responses = {
             "https://t.test/stream/movie/tt0111161.json": [
                 {"infoHash": HASH_A, "name": "T 720p", "title": "Peli\n👤 50"},
-                {"infoHash": HASH_B, "name": "T 1080p", "title": "Peli\n👤 2"}],
+                {"infoHash": HASH_B, "name": "T 1080p", "title": "Peli\n👤 4"}],
         }
         alive, _, _ = self._run()
         self.assertEqual([x["quality"] for x in alive], ["1080p", "720p"])
+
+    def test_pocos_peers_se_ocultan_si_la_fuente_tiene_otro_mejor(self):
+        # 1.3.7: Silo 1x07, un 4K con 2 peers fallaba siempre teniendo un 720p con 45
+        self.responses = {
+            "https://p.test/stream/movie/tt0111161.json": [
+                {"infoHash": HASH_A, "name": "P 4K", "title": "Peli\n👤 2"},
+                {"infoHash": HASH_B, "name": "P 720p", "title": "Peli\n👤 45"}],
+        }
+        alive, hidden, _ = self._run()
+        self.assertEqual([(x["quality"], x["peers"]) for x in alive], [("720p", 45)])
+        self.assertEqual(hidden, 1)
+
+    def test_pocos_peers_se_quedan_si_la_fuente_no_tiene_otro(self):
+        self.responses = {
+            "https://t.test/stream/movie/tt0111161.json": [
+                {"infoHash": HASH_A, "name": "T 1080p", "title": "Peli\n👤 2"}],
+            "https://p.test/stream/movie/tt0111161.json": [
+                {"infoHash": HASH_B, "name": "P 720p", "title": "Peli\n👤 45"}],
+        }
+        alive, hidden, _ = self._run()
+        self.assertEqual(sorted((x["provider"], x["peers"]) for x in alive), [("Peerflix", 45), ("Torrentio", 2)])
+        self.assertEqual(hidden, 0)
+
+    def test_con_3_peers_no_se_oculta(self):
+        self.responses = {
+            "https://t.test/stream/movie/tt0111161.json": [
+                {"infoHash": HASH_A, "name": "T 4K", "title": "Peli\n👤 3"},
+                {"infoHash": HASH_B, "name": "T 720p", "title": "Peli\n👤 45"}],
+        }
+        alive, _, _ = self._run()
+        self.assertEqual([x["quality"] for x in alive], ["4K", "720p"])
 
 
 class ResumeTests(unittest.TestCase):

@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.3.7~beta1
+- Ya no salen los torrents con menos de 3 peers cuando la misma fuente tiene otro enlace con más: casi nunca arrancaban y Elementum tardaba un minuto en rendirse. Si una fuente solo tiene enlaces flojos, siguen saliendo. El orden no cambia.
+
 ## 1.3.6
 Publicada desde 1.3.6~beta1:
 - Series: si el 1x01 no tiene enlaces, se mira el último capítulo emitido y el primero de su temporada para decidir si salen en las listas.
