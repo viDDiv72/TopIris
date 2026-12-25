@@ -1,5 +1,11 @@
 # Cambios de Iris
 
+## 1.3.6
+Publicada desde 1.3.6~beta1:
+- Series: si el 1x01 no tiene enlaces, se mira el último capítulo emitido y el primero de su temporada para decidir si salen en las listas.
+- Telegram: con torrents ya listos, la lista no le espera más de 8 segundos.
+- El proceso de fondo de Iris ya no se para si una parte falla, y siempre se cierra bien.
+
 ## 1.3.6~beta1
 - Series: para salir en las listas ya no basta con mirar el 1x01. Si el 1x01 no tiene enlaces, se mira el último capítulo emitido y el primero de su temporada. Así vuelven series como Anatomía de Grey o Por trece razones. Las listas de GitHub se ponen al día en una semana.
 - Telegram: si ya hay torrents, la lista no espera a Telegram más de 8 segundos (antes, hasta 90). Si tarda, sale un aviso y sus enlaces aparecen al volver a abrir el título.
