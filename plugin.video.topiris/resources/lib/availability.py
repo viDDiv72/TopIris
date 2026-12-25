@@ -26,7 +26,8 @@ def _key(row):
 
 
 def check(row):
-    """(resultado, guardable). resultado True si hay al menos un enlace. Para series mira el 1x01."""
+    """(resultado, guardable). resultado True si hay al menos un enlace. Para series mira el 1x01
+    y, si no tiene, el último capítulo emitido."""
     kind = row.get("media_type")
     try:
         full = tmdb.details(kind, row.get("id"))
@@ -37,7 +38,7 @@ def check(row):
     # Telegram frene la cuenta (FLOOD_WAIT). Telegram se busca al entrar en cada título,
     # y si allí aparece, remember() lo apunta y el título ya sale en las listas.
     if kind == "tv":
-        return torrent_finder.has_links(kind, imdb, 1, 1)
+        return torrent_finder.show_has_links(imdb, lambda: full)
     return torrent_finder.has_links(kind, imdb)
 
 

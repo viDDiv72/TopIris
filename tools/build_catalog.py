@@ -275,7 +275,7 @@ def check(kind, row, entry, deadline):
     if not imdb:
         return {"imdb": "", "ok": False, "sure": True}
     if kind == "tv":
-        ok, sure = torrent_finder.has_links("tv", imdb, 1, 1)
+        ok, sure = torrent_finder.show_has_links(imdb, lambda: tmdb("/tv/%s" % row["id"]))
     else:
         ok, sure = torrent_finder.has_links("movie", imdb)
     return {"imdb": imdb, "ok": ok, "sure": sure}

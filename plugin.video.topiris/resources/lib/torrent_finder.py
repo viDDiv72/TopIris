@@ -419,6 +419,46 @@ def has_links(kind, imdb_id, season=None, episode=None):
     return False, sure
 
 
+def last_aired(details):
+    """(temporada, capítulo) del último capítulo emitido según TMDB, o None."""
+    last = (details or {}).get("last_episode_to_air") or {}
+    try:
+        season, episode = int(last.get("season_number") or 0), int(last.get("episode_number") or 0)
+    except (TypeError, ValueError):
+        return None
+    return (season, episode) if season > 0 and episode > 0 else None
+
+
+def show_has_links(imdb_id, details_of):
+    """Series: mira el 1x01 y, si no tiene, el último capítulo emitido y el primero de su temporada.
+
+    Las primeras temporadas de series largas se quedan sin peers aunque las últimas tengan
+    (Anatomía de Grey, Por trece razones), y el último capítulo puede no estar aún en castellano
+    (Anatomía de Grey 23x06 no, 23x01 sí). details_of() da la ficha de TMDB; solo se pide si
+    hace falta. Devuelve lo mismo que has_links()."""
+    first, first_sure = has_links("tv", imdb_id, 1, 1)
+    if first:
+        return True, True
+    try:
+        last = last_aired(details_of())
+    except Exception as exc:
+        kodiutil.log("Último capítulo no disponible: %s" % exc)
+        return first, False
+    candidates = []
+    for chapter in ((last, (last[0], 1)) if last else ()):
+        if chapter != (1, 1) and chapter not in candidates:
+            candidates.append(chapter)
+    answers = [(first, first_sure)]
+    for season, episode in candidates:
+        ok, sure = has_links("tv", imdb_id, season, episode)
+        if ok:
+            return True, True
+        answers.append((ok, sure))
+    if all(ok is None for ok, _ in answers):
+        return None, False
+    return False, all(ok is not None and sure for ok, sure in answers)
+
+
 def magnet(item):
     parts = ["magnet:?xt=urn:btih:%s" % item["hash"], "dn=%s" % urllib.parse.quote(item.get("release") or item["hash"])]
     trackers = list(item.get("trackers") or [])

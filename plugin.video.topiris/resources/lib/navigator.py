@@ -776,9 +776,14 @@ def _telegram_lookup(row, season, episode, out):
         kodiutil.log("Telegram no disponible para esta búsqueda: %s" % exc)
 
 
+TG_WAIT = 8        # segundos como mucho esperando a Telegram si ya hay torrents
+TG_WAIT_ALONE = 90  # sin torrents, Telegram es lo único que puede haber: se le espera más
+
+
 def gather(row, season=None, episode=None):
     """Busca torrents y Telegram a la vez. Devuelve (torrents, telegram, errores)."""
     kind = row["media_type"]
+    started = time.time()
     tg_items = []
     tg_thread = threading.Thread(target=_telegram_lookup, args=(row, season, episode, tg_items))
     tg_thread.daemon = True
@@ -790,7 +795,13 @@ def gather(row, season=None, episode=None):
         cached = alldebrid.keep_cached(dead, season, episode, torrent_finder.magnet)
         hidden += len(dead) - len(cached)
         torrents = [x for x in torrents if not x.get("dead")] + cached
-    tg_thread.join(90)
+    # Telegram suele contestar en menos de un segundo, pero una búsqueda nueva puede tardar
+    # 10-25 s: con torrents ya listos no se hace esperar más de TG_WAIT desde el principio.
+    alive = any(not x.get("dead") for x in torrents)
+    tg_thread.join(max(1.0, started + TG_WAIT - time.time()) if alive else TG_WAIT_ALONE)
+    if tg_thread.is_alive():
+        kodiutil.log("Telegram tarda: la lista sale sin esperarle")
+        errors = list(errors) + ["Telegram tarda: vuelve a abrir el título para ver sus enlaces"]
     # Telegram viene ordenado por parecido con el título y tamaño: quedan los mejores de cada calidad.
     tg_items = torrent_finder.best_per_quality(list(tg_items), lambda x: "Telegram")
     dead = sum(1 for x in torrents if x.get("dead"))
@@ -876,10 +887,12 @@ def sources_screen(kind, tmdb_id, season=None, episode=None):
 
     torrents, tg_items, errors, failed = _find_links(row, season, episode, "Buscando enlaces de %s..." % title)
 
-    if season is None or (season == 1 and episode == 1):
+    # Los que no tienen peers no cuentan: hasta probarlos no se sabe si AllDebrid los tiene.
+    has = bool(tg_items) or any(not x.get("dead") for x in torrents)
+    # Un «sí» de cualquier capítulo vale; un «no» solo cuenta en el 1x01 (o en una película).
+    if season is None or (season == 1 and episode == 1) or has:
         if torrents or tg_items or not errors:
-            # Los que no tienen peers no cuentan: hasta probarlos no se sabe si AllDebrid los tiene.
-            availability.remember(kind, tmdb_id, bool(tg_items) or any(not x.get("dead") for x in torrents))
+            availability.remember(kind, tmdb_id, has)
     if not torrents and not tg_items:
         msg = "No hay enlaces para «%s»" % title
         if errors:

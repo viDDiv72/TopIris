@@ -220,8 +220,11 @@ def main():
     server = LocalServer()
     if not server.start():
         return
-    if ENGINE.remembered() and native.installed():
-        ENGINE.boot(allow_download=False)
+    try:
+        if ENGINE.remembered() and native.installed():
+            ENGINE.boot(allow_download=False)
+    except Exception as exc:  # sin Telegram el resto del servicio sigue
+        kodiutil.log("Telegram: no se pudo arrancar (%s)" % exc)
     try:
         hide_parent_folder()
     except Exception as exc:
@@ -241,57 +244,65 @@ def main():
     last_warm = 0
     last_tg, last_tg_check = None, 0
     out_since = time.time()
-    while not monitor.abortRequested():
-        if time.time() - last_tg_check > 3:
-            last_tg_check = time.time()
-            last_tg = update_tg_status(last_tg)
-        if time.time() - last_warm > WARM_EVERY:
-            last_warm = time.time()
-            threading.Thread(target=warm_lists, args=(monitor,), daemon=True).start()
-        try:
-            playing = player.isPlayingVideo()
-            current = player.getPlayingFile() if playing else ""
-        except RuntimeError:
-            playing, current = False, ""
-        if was_playing and not playing:
-            guard.video_stopped()
-        was_playing = playing
-        # ¿Está el usuario dentro de Iris? (lo usa el plugin para volver al menú
-        # principal cuando se entra de nuevo desde fuera)
-        inside = playing or xbmc.getCondVisibility(
-            "[Window.IsActive(videos) + String.StartsWith(Container.FolderPath,plugin://%s/)]"
-            " | !String.IsEmpty(Window(home).Property(topiris_dialog))" % kodiutil.ADDON_ID)
-        if inside:
-            if out_since and time.time() - out_since > 2:
-                home.setProperty(ENTERED_PROP, str(time.time()))  # acaba de entrar desde fuera
-            out_since = 0
-            home.setProperty(INSIDE_PROP, str(time.time()))
-        elif not out_since:
-            out_since = time.time()
-        try:
-            tracker.tick(playing, current)
-        except Exception as exc:
-            kodiutil.log("Reanudación: error %s" % exc)
-        try:
-            watching = tracker.active["key"] if tracker.active and tracker.landed and tracker.total > 0 else None
-            notice.tick(watching, tracker.total - tracker.pos, tracker.total)
-        except Exception as exc:
-            kodiutil.log("Aviso del siguiente capítulo: error %s" % exc)
-        if tracker.finished:
-            key, tracker.finished = tracker.finished, None
-            now, tracker.skip = tracker.skip == key, None
-            threading.Thread(target=play_next, args=(key, player, now), daemon=True).start()
-        if marker in current:
-            playing_tg, idle_since = True, None
-        elif playing_tg:
-            idle_since = idle_since or time.time()
-            if time.time() - idle_since > 10:
-                kodiutil.log("Fin de reproducción de Telegram: libero caché")
-                ENGINE.forget_streamed()
-                playing_tg, idle_since = False, None
-        if monitor.waitForAbort(1):
-            break
-    close_all(notice.close, ENGINE.shutdown, server.stop)
+    # Si una parte de la vuelta falla, se apunta y se sigue; y el cierre se hace siempre.
+    # Antes un fallo cortaba main(): se perdían marcas y siguiente capítulo, y al actualizar
+    # Kodi tenía que matar el servicio (en Android eso puede cerrar Kodi).
+    try:
+        while not monitor.abortRequested():
+            try:
+                if time.time() - last_tg_check > 3:
+                    last_tg_check = time.time()
+                    last_tg = update_tg_status(last_tg)
+                if time.time() - last_warm > WARM_EVERY:
+                    last_warm = time.time()
+                    threading.Thread(target=warm_lists, args=(monitor,), daemon=True).start()
+                try:
+                    playing = player.isPlayingVideo()
+                    current = player.getPlayingFile() if playing else ""
+                except RuntimeError:
+                    playing, current = False, ""
+                if was_playing and not playing:
+                    guard.video_stopped()
+                was_playing = playing
+                # ¿Está el usuario dentro de Iris? (lo usa el plugin para volver al menú
+                # principal cuando se entra de nuevo desde fuera)
+                inside = playing or xbmc.getCondVisibility(
+                    "[Window.IsActive(videos) + String.StartsWith(Container.FolderPath,plugin://%s/)]"
+                    " | !String.IsEmpty(Window(home).Property(topiris_dialog))" % kodiutil.ADDON_ID)
+                if inside:
+                    if out_since and time.time() - out_since > 2:
+                        home.setProperty(ENTERED_PROP, str(time.time()))  # acaba de entrar desde fuera
+                    out_since = 0
+                    home.setProperty(INSIDE_PROP, str(time.time()))
+                elif not out_since:
+                    out_since = time.time()
+                try:
+                    tracker.tick(playing, current)
+                except Exception as exc:
+                    kodiutil.log("Reanudación: error %s" % exc)
+                try:
+                    watching = tracker.active["key"] if tracker.active and tracker.landed and tracker.total > 0 else None
+                    notice.tick(watching, tracker.total - tracker.pos, tracker.total)
+                except Exception as exc:
+                    kodiutil.log("Aviso del siguiente capítulo: error %s" % exc)
+                if tracker.finished:
+                    key, tracker.finished = tracker.finished, None
+                    now, tracker.skip = tracker.skip == key, None
+                    threading.Thread(target=play_next, args=(key, player, now), daemon=True).start()
+                if marker in current:
+                    playing_tg, idle_since = True, None
+                elif playing_tg:
+                    idle_since = idle_since or time.time()
+                    if time.time() - idle_since > 10:
+                        kodiutil.log("Fin de reproducción de Telegram: libero caché")
+                        ENGINE.forget_streamed()
+                        playing_tg, idle_since = False, None
+            except Exception as exc:
+                kodiutil.log("Servicio: error en una vuelta (%s: %s)" % (type(exc).__name__, exc))
+            if monitor.waitForAbort(1):
+                break
+    finally:
+        close_all(notice.close, ENGINE.shutdown, server.stop)
 
 
 if __name__ == "__main__":
