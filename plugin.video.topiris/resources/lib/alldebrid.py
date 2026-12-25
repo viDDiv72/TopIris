@@ -13,7 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import kodiutil
+from . import kodiutil, net_guard
 from .tg import matcher
 
 API = "https://api.alldebrid.com/"
@@ -125,6 +125,12 @@ def _call(path, data=None, auth=None):
     if key:
         headers["Authorization"] = "Bearer " + key
     body = urllib.parse.urlencode(data).encode("utf-8") if data else None
+    # Días de partido: si AllDebrid no contesta, se sigue sin él (Elementum) durante 10 minutos.
+    if net_guard.is_down("AllDebrid"):
+        raise AllDebridError("AllDebrid no responde")
+    if not net_guard.reachable(API):
+        net_guard.mark_down("AllDebrid")
+        raise AllDebridError("AllDebrid no responde")
     try:
         with urllib.request.urlopen(urllib.request.Request(API + path, data=body, headers=headers), timeout=TIMEOUT) as resp:
             answer = json.loads(resp.read().decode("utf-8"))
@@ -135,6 +141,8 @@ def _call(path, data=None, auth=None):
             raise AllDebridError("AllDebrid no responde (error %d)" % exc.code)
     except Exception as exc:
         kodiutil.log("AllDebrid: %s falló (%s)" % (path, type(exc).__name__))
+        if isinstance(exc, OSError):  # no contesta (no es una respuesta rara)
+            net_guard.mark_down("AllDebrid")
         raise AllDebridError("AllDebrid no responde")
     if not isinstance(answer, dict) or answer.get("status") != "success":
         _fail((answer or {}).get("error") if isinstance(answer, dict) else None, auth is None)
@@ -259,6 +267,9 @@ def keep_cached(items, season, episode, magnet_of):
             return has(magnet_of(item), season, episode, item.get("release") or "")
         except AllDebridError as exc:
             kodiutil.log("AllDebrid: no se pudo comprobar un enlace sin peers (%s)" % exc)
+            return False
+        except Exception as exc:  # respuesta inesperada: solo se oculta este enlace
+            kodiutil.log("AllDebrid: respuesta inesperada al comprobar un enlace sin peers (%s)" % type(exc).__name__)
             return False
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=CHECK_AT_ONCE)
     try:

@@ -804,6 +804,8 @@ def _torrent_label(item):
     rel = item.get("release") or ""
     rel = rel if len(rel) <= 70 else rel[:67] + "..."
     peers = "[COLOR gray]sin peers · AllDebrid[/COLOR]" if item.get("dead") else "%d peers" % item["peers"]
+    if item.get("saved"):
+        peers += " · [COLOR gray]guardado[/COLOR]"
     return "[COLOR %s][%s][/COLOR] [B]%s[/B] · %s · %s — %s" % (
         color, item["provider"], item["quality"], peers, torrent_finder.human_size(item["size"]), rel)
 

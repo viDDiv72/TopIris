@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import kodiutil
+from . import kodiutil, net_guard
 
 DEFAULT_TORRENTIO = "https://torrentio.strem.fun/providers=mejortorrent,wolfmax4k|language=spanish"
 DEFAULT_PEERFLIX = "https://addon.peerflix.mov/language=es|qualityfilter=threed,vhs,screener,unknown|sort=seed-desc"
@@ -35,6 +35,14 @@ _UNITS = {"KB": 1024, "MB": 1024 ** 2, "GB": 1024 ** 3, "TB": 1024 ** 4}
 QUALITY_ORDER = {"4K": 5, "1080p": 4, "720p": 3, "480p": 2, "SD": 1, "?": 0}
 FIND_TIMEOUT = 12
 FIND_ATTEMPTS = 2
+SAVED_STORE = "saved_links.json"
+SAVED_FOR = 7 * 86400   # los enlaces guardados de un título valen una semana
+SAVED_TITLES = 100      # títulos guardados como mucho (los más antiguos se borran)
+SAVED_PER_PROVIDER = 25
+
+
+class Unreachable(Exception):
+    """No se puede conectar con el servidor (por ejemplo, un corte de los días de partido)."""
 
 
 def _clean_base(url):
@@ -54,6 +62,8 @@ def providers():
 
 
 def _get_json(url, timeout=20):
+    if not net_guard.reachable(url):
+        raise Unreachable(url.split("/")[2])
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", "replace"))
@@ -147,7 +157,20 @@ def _parse(provider, stream):
     }
 
 
-def _query(provider, base, kind, imdb_id, season, episode, bucket, errors):
+def _cut(exc):
+    """True si el fallo es de conexión (no contesta), no una respuesta de error del servidor."""
+    if isinstance(exc, Unreachable):
+        return True
+    if isinstance(exc, urllib.error.HTTPError):
+        return False
+    reason = getattr(exc, "reason", exc)
+    return isinstance(exc, (OSError, urllib.error.URLError)) and isinstance(reason, (OSError, TimeoutError))
+
+
+def _query(provider, base, kind, imdb_id, season, episode, bucket, errors, ok=None):
+    if net_guard.is_down(provider):
+        errors.append("%s no responde" % provider)
+        return
     if kind == "tv":
         path = "/stream/series/%s:%d:%d.json" % (imdb_id, int(season), int(episode))
     else:
@@ -158,15 +181,20 @@ def _query(provider, base, kind, imdb_id, season, episode, bucket, errors):
     for attempt in range(1, FIND_ATTEMPTS + 1):
         try:
             data = _get_json(url, timeout=FIND_TIMEOUT)
-            for stream in data.get("streams") or []:
-                item = _parse(provider, stream)
-                if item:
-                    bucket.append(item)
+            items = [x for x in (_parse(provider, stream) for stream in data.get("streams") or []) if x]
+            bucket.extend(items)
+            if ok is not None:
+                ok[provider] = items
             kodiutil.log("%s: %d streams" % (provider, len(data.get("streams") or [])))
             return
         except Exception as exc:
             kodiutil.log("%s intento %d falló: %s" % (provider, attempt, exc))
             busy = isinstance(exc, urllib.error.HTTPError) and exc.code == 429
+            if _cut(exc):
+                # No contesta: reintentar solo haría esperar otro tanto. Se deja 10 minutos.
+                net_guard.mark_down(provider)
+                errors.append("%s no responde" % provider)
+                return
             # Saturado («demasiadas peticiones»): un solo reintento corto, para no dejar la ficha esperando.
             if attempt == FIND_ATTEMPTS:
                 errors.append("%s %s" % (provider, "está saturado, prueba en un rato" if busy else "no responde"))
@@ -182,14 +210,16 @@ def find(kind, imdb_id, season=None, episode=None, with_dead=False):
     AllDebrid, que puede tenerlos guardados aunque ya nadie los comparta."""
     if not imdb_id:
         return [], 0, ["El título no tiene ID de IMDb en TMDB"]
-    bucket, errors, threads = [], [], []
-    for provider, base in providers():
-        t = threading.Thread(target=_query, args=(provider, base, kind, imdb_id, season, episode, bucket, errors))
+    bucket, errors, threads, ok = [], [], [], {}
+    asked = providers()
+    for provider, base in asked:
+        t = threading.Thread(target=_query, args=(provider, base, kind, imdb_id, season, episode, bucket, errors, ok))
         t.daemon = True
         t.start()
         threads.append(t)
     for t in threads:
         t.join(30)
+    errors = _use_saved(_saved_key(kind, imdb_id, season, episode), [p for p, _ in asked], dict(ok), bucket, list(errors))
 
     # Un mismo torrent (mismo infoHash) sale una sola vez, aunque venga de varios proveedores.
     # Se queda la entrada con más peers y se anotan los proveedores que lo tenían.
@@ -224,6 +254,44 @@ def find(kind, imdb_id, season=None, episode=None, with_dead=False):
         hidden -= len(dead)
         alive += dead
     return alive, hidden, errors
+
+
+def _saved_key(kind, imdb_id, season, episode):
+    return "%s:%s:%s:%s" % (kind, imdb_id, season, episode)
+
+
+def _use_saved(key, asked, ok, bucket, errors):
+    """Guarda lo que han dado los proveedores que han contestado y, de los que no, añade
+    los enlaces guardados la última vez (marcados con «saved»). Devuelve los errores."""
+    try:
+        store = kodiutil.read_json(SAVED_STORE, {})
+        store = store if isinstance(store, dict) else {}
+        now = time.time()
+        entry = store.get(key) if isinstance(store.get(key), dict) else {}
+        used = []
+        for provider in asked:
+            if provider in ok:
+                continue
+            old = entry.get(provider) or {}
+            if old.get("items") and 0 <= now - float(old.get("ts") or 0) < SAVED_FOR:
+                bucket.extend(dict(x, saved=True) for x in old["items"])
+                used.append(provider)
+        if ok:
+            for provider, items in ok.items():
+                keep = sorted(items, key=lambda x: x["peers"], reverse=True)[:SAVED_PER_PROVIDER]
+                entry[provider] = {"ts": now, "items": [dict(x, trackers=x.get("trackers", [])[:5]) for x in keep]}
+            entry["ts"] = now
+            store[key] = entry
+            fresh = [k for k, v in store.items() if isinstance(v, dict) and now - float(v.get("ts") or 0) < SAVED_FOR]
+            fresh.sort(key=lambda k: store[k].get("ts") or 0, reverse=True)
+            kodiutil.write_json(SAVED_STORE, {k: store[k] for k in fresh[:SAVED_TITLES]})
+    except Exception as exc:  # los guardados son una ayuda: nunca deben romper la búsqueda
+        kodiutil.log("Enlaces guardados: no se pudieron usar (%s)" % type(exc).__name__)
+        return errors
+    if used:
+        kodiutil.log("Enlaces guardados de %s" % ", ".join(used))
+    return [("%s no responde (enlaces guardados)" % e.split(" ", 1)[0]) if e.split(" ", 1)[0] in used else e
+            for e in errors]
 
 
 def per_quality():
@@ -274,7 +342,7 @@ def _quick_streams(provider, base, kind, imdb_id, season, episode):
         path = "/stream/movie/%s.json" % imdb_id
     patient = provider in PATIENT
     for attempt in range(1, 9 if patient else 4):
-        if _BROKEN.get(provider, 0) > time.time():
+        if _BROKEN.get(provider, 0) > time.time() or net_guard.is_down(provider):
             raise RateLimited(provider)
         _wait_cooldown(provider)
         with _LIMITS.get(provider, threading.BoundedSemaphore(1)):
@@ -290,6 +358,10 @@ def _quick_streams(provider, base, kind, imdb_id, season, episode):
             except urllib.error.HTTPError as exc:
                 if exc.code != 429:
                     raise
+            except Exception as exc:
+                if _cut(exc):
+                    net_guard.mark_down(provider)
+                raise
         # 429: todos los hilos esperan un poco más cada vez antes de volver a preguntar
         wait = min(120.0, 5.0 * 2 ** (attempt - 1)) if patient else 3.0 * attempt
         with _COOL_LOCK:

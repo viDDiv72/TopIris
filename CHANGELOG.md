@@ -1,5 +1,10 @@
 # Cambios de Iris
 
+## 1.3.5~beta1
+- Días de fútbol: si Torrentio no contesta (en España se corta los días de partido de LaLiga), Iris lo nota en 5 segundos en vez de esperar 24, deja de preguntarle 10 minutos y enseña los enlaces que guardó la última vez que abriste ese título, marcados como «guardado».
+- Lo mismo con AllDebrid: si no contesta, Iris sigue directamente con Elementum durante 10 minutos.
+- AllDebrid: si contesta algo raro al comprobar un enlace «sin peers», solo se oculta ese enlace; antes podía dejar la ficha sin ningún enlace.
+
 ## 1.3.4
 Publicada desde las betas 1.3.4~beta1 y beta2:
 - Al actualizarse Iris, su servicio se cierra entero. Antes se quedaba a medias y Kodi tenía que cerrarlo a la fuerza, lo que en Android podía cerrar Kodi.
