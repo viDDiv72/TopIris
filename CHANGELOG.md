@@ -1,5 +1,9 @@
 # Cambios de Iris
 
+## 1.3.7
+Publicada desde 1.3.7~beta1:
+- Ya no salen los torrents con menos de 3 peers cuando la misma fuente tiene otro enlace con más.
+
 ## 1.3.7~beta1
 - Ya no salen los torrents con menos de 3 peers cuando la misma fuente tiene otro enlace con más: casi nunca arrancaban y Elementum tardaba un minuto en rendirse. Si una fuente solo tiene enlaces flojos, siguen saliendo. El orden no cambia.
 

@@ -63,6 +63,7 @@ El usuario habla en castellano y quiere respuestas en castellano, con lenguaje s
 | Series en las listas: 1x01 y, si no tiene, último capítulo emitido y primero de su temporada | `torrent_finder.show_has_links`, `availability.check`, `tools/build_catalog.check` | Un «no» solo se apunta desde el 1x01; un «sí», desde cualquier capítulo. Lo vigila `tests/test_busqueda_136.py` |
 | Con torrents ya listos, no se espera a Telegram más de 8 s (sin torrents, hasta 90 s) | `navigator.gather` (`TG_WAIT`, `TG_WAIT_ALONE`) | Si tarda, error «Telegram tarda…» para que la lista no se recuerde y al reabrir salga. Lo vigila `tests/test_busqueda_136.py` |
 | El servicio no se para por un fallo en una vuelta y siempre cierra con `close_all` | `service.main` (`try/except` por vuelta, `finally`) | Lo vigilan `tests/test_cierre.py` y `tests/test_busqueda_136.py` |
+| Torrents con menos de 3 peers ocultos si su misma fuente tiene alguno con 3 o más | `torrent_finder.drop_weak` (`WEAK_PEERS`) | Si la fuente solo tiene flojos, se quedan; el orden no cambia. Lo vigila `tests/test_iris.py` |
 | Con AllDebrid, los enlaces sin peers solo salen si AllDebrid ya los tiene; lo añadido para preguntar se quita | `alldebrid.keep_cached`, `alldebrid.has`, `navigator.gather` | Nunca borrar de la cuenta lo que no acaba de añadir Iris. Lo vigila `tests/test_alldebrid.py`. Sin probar aún con cuenta real |
 
 Cuando el usuario apruebe algo nuevo y pase a estable, añádelo a esta tabla.
@@ -121,9 +122,9 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 *(Anota aquí antes de empezar: agente, fecha, archivos y qué haces.)*
 
 **Estado a 20/12/2026:**
-- **Estable:** Iris **1.3.6** (release `v1.3.6`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
+- **Estable:** Iris **1.3.7** (release `v1.3.7`). Repositorios `repository.topiris` y `repository.topiris.beta` en 1.0.3.
 - **Sin trabajo en curso.** `catalog.yml` 50775965540 está regenerando en segundo plano las listas con el nuevo orden regional de Series.
-- **Última beta:** **1.3.7~beta1** (oculta torrents con menos de 3 peers si su fuente tiene otro mejor), en el canal Beta, sin pasar a estable. La siguiente será 1.3.7~beta2.
+- **Última beta:** 1.3.7~beta1 (ya es la estable 1.3.7). La siguiente será **1.3.8~beta1**.
 - **Sin probar en la 1.3.6:** Telegram tardando de verdad más de 8 s, Android y el catálogo de GitHub regenerado con la nueva comprobación de series.
 - **Sin probar con cuenta real ni en un corte real:** lo de AllDebrid cortado de la 1.3.5 (solo pruebas automáticas) y un corte de verdad de LaLiga.
 - **Sin probar con cuenta real (el usuario pidió publicarla sin probar, y después pasarla a estable):** la comprobación de AllDebrid de la 1.3.4. En el PC AllDebrid no está vinculado.
@@ -177,6 +178,8 @@ Dispositivos: Android TV y otros Kodi (canal Estable); este PC con Windows y Kod
 ---
 
 ## 6. Historial (lo último arriba)
+
+- **1.3.7** publicada como estable (Claude, 25/12/2026, pedido por el usuario): mismo código que 1.3.7~beta1. **Sin probar al publicarla:** Android.
 
 - **1.3.7~beta1** (Claude, 25/12/2026, aprobado por el usuario: «Sí, ocúltalos»): en Silo 1x07 el primer enlace era un 4K de 8,7 GB con 2 peers (Peerflix); falló 2 de 2 veces y cada vez Elementum tardó ~61 s en rendirse (su `buffer_timeout` de 60 s; su API `/torrents/list` no da nada mientras carga, así que Iris no puede cortar antes). Nuevo `torrent_finder.drop_weak` (`WEAK_PEERS` = 3): quita los torrents con menos de 3 peers si su misma fuente tiene alguno con 3 o más; se aplica en `find()` antes de `best_per_quality`, así otro enlace puede ocupar su hueco. El orden de la lista no cambia. `tests/test_iris.py`: 3 pruebas nuevas; en `test_orden_por_calidad_y_peers` el 1080p pasa de 2 a 4 peers para que siga probando el orden (con 2 ahora se ocultaría). 139 pruebas. **Probado en el Kodi del PC:** Silo 1x07 pasa de 4 enlaces de torrent a 2 (salen el 1080p con 4 peers, el 720p con 45 y Telegram); Breaking Bad 1x05, El Pacificador 2x04 y dos películas abren bien. El 1080p con 4 peers de Silo no arrancó en 90 s (se cerró Kodi aún cargando): 3 peers es el mínimo pedido, no garantiza que arranque. **Sin probar:** Android.
 
