@@ -5,6 +5,7 @@ Solo devuelve fuentes con peers (mínimo configurable, por defecto 1).
 """
 import json
 import re
+import socket
 import threading
 import time
 import urllib.error
@@ -177,6 +178,13 @@ def _parse(provider, stream):
     }
 
 
+def _timed_out(exc):
+    """True si conectó pero no contestó a tiempo (servicio lento, no cortado)."""
+    if isinstance(exc, socket.timeout):
+        return True
+    return isinstance(exc, urllib.error.URLError) and isinstance(getattr(exc, "reason", None), socket.timeout)
+
+
 def _cut(exc):
     """True solo si no se ha podido conectar con el servidor (corte de los días de partido).
 
@@ -196,9 +204,14 @@ def _query(provider, base, kind, imdb_id, season, episode, bucket, errors, ok=No
     url = base + path
     # Dos intentos acotados mantienen cada hilo por debajo de los 30 s que espera
     # find(); antes podía seguir vivo hasta un minuto y acumularse al abrir más fichas.
-    for attempt in range(1, FIND_ATTEMPTS + 1):
+    # Si va lento, un solo intento corto: se le sigue preguntando sin hacer esperar (1.3.13).
+    slow = net_guard.is_slow(provider)
+    attempts = 1 if slow else FIND_ATTEMPTS
+    for attempt in range(1, attempts + 1):
         try:
-            data = _get_json(url, timeout=FIND_TIMEOUT)
+            data = _get_json(url, timeout=net_guard.SLOW_WAIT if slow else FIND_TIMEOUT)
+            if slow:
+                net_guard.clear_slow(provider)
             items = [x for x in (_parse(provider, stream) for stream in data.get("streams") or []) if x]
             bucket.extend(items)
             if ok is not None:
@@ -213,8 +226,12 @@ def _query(provider, base, kind, imdb_id, season, episode, bucket, errors, ok=No
                 net_guard.mark_down(provider)
                 errors.append("%s no responde" % provider)
                 return
+            if _timed_out(exc):
+                # Conecta pero no contesta: esta ficha lo reintenta como siempre (1.3.8); las
+                # siguientes, durante 10 minutos, le esperan poco y una sola vez.
+                net_guard.mark_slow(provider)
             # Saturado («demasiadas peticiones»): un solo reintento corto, para no dejar la ficha esperando.
-            if attempt == FIND_ATTEMPTS:
+            if attempt == attempts:
                 errors.append("%s %s" % (provider, "está saturado, prueba en un rato" if busy else "no responde"))
                 return
             if busy:
@@ -382,8 +399,11 @@ def _quick_streams(provider, base, kind, imdb_id, season, episode):
                 time.sleep(gap)
             with _COOL_LOCK:
                 _LAST[provider] = time.time()
+            slow = net_guard.is_slow(provider)
             try:
-                data = _get_json(base + path, timeout=12)
+                data = _get_json(base + path, timeout=net_guard.SLOW_WAIT if slow else 12)
+                if slow:
+                    net_guard.clear_slow(provider)
                 return [x for x in (_parse(provider, s) for s in data.get("streams") or []) if x]
             except urllib.error.HTTPError as exc:
                 if exc.code != 429:
@@ -391,6 +411,8 @@ def _quick_streams(provider, base, kind, imdb_id, season, episode):
             except Exception as exc:
                 if _cut(exc):
                     net_guard.mark_down(provider)
+                elif _timed_out(exc):
+                    net_guard.mark_slow(provider)
                 raise
         # 429: todos los hilos esperan un poco más cada vez antes de volver a preguntar
         wait = min(120.0, 5.0 * 2 ** (attempt - 1)) if patient else 3.0 * attempt

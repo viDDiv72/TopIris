@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.3.13~beta1
+- Fichas: si Peerflix (o Torrentio) se conecta pero no contesta, la primera ficha le espera como siempre y las siguientes, durante 10 minutos, solo 4 segundos. Los enlaces del otro servicio salen enseguida. En cuanto vuelve a contestar, se le espera como siempre.
+
 ## Listas de GitHub (26/12/2026, no cambia el add-on)
 - El «no» de Torrentio se apunta 7 días: no se le vuelve a preguntar por lo mismo y esos títulos van directos a Peerflix.
 - Si Torrentio no contesta en 10 minutos seguidos, o Peerflix en 20, la revisión deja de esperarles, publica y termina (antes se pasaba horas esperando).

@@ -19,6 +19,12 @@ DOWN_FOR = 600          # 10 minutos sin preguntar a un servicio que no contesta
 PROBE_WAIT = 5          # segundos para conectar antes de darlo por cortado
 PROBE_OK_FOR = 60       # tras una conexión buena no se vuelve a comprobar en un minuto
 _PREFIX = "topiris_down_"
+# Lento (conecta pero no contesta): se le sigue preguntando, pero esperando poco (1.3.13).
+# El 26/12/2026 Peerflix no contestaba a ninguna búsqueda y cada ficha esperaba 25 s por él
+# aunque Torrentio ya hubiera dado los enlaces en un segundo.
+SLOW_FOR = 600
+SLOW_WAIT = 4
+_SLOW_PREFIX = "topiris_slow_"
 _OK = {}                # host -> hora de la última conexión buena (en este proceso)
 
 
@@ -48,6 +54,41 @@ def mark_down(name):
         except RuntimeError:
             pass
     kodiutil.log("%s no contesta: no se le pregunta en %d minutos" % (name, DOWN_FOR // 60))
+
+
+def is_slow(name):
+    home = _home()
+    if home is None:
+        return False  # fuera de Kodi (catálogo de GitHub): no cambia nada
+    try:
+        return float(home.getProperty(_SLOW_PREFIX + name.lower()) or 0) > time.time()
+    except (ValueError, RuntimeError):
+        return False
+
+
+def mark_slow(name):
+    home = _home()
+    if home is None:
+        return
+    already = is_slow(name)
+    try:
+        home.setProperty(_SLOW_PREFIX + name.lower(), "%.0f" % (time.time() + SLOW_FOR))
+    except RuntimeError:
+        return
+    if not already:
+        kodiutil.log("%s va lento: en %d minutos solo se le espera %d s" % (name, SLOW_FOR // 60, SLOW_WAIT))
+
+
+def clear_slow(name):
+    home = _home()
+    if home is None:
+        return
+    try:
+        if home.getProperty(_SLOW_PREFIX + name.lower()):
+            home.clearProperty(_SLOW_PREFIX + name.lower())
+            kodiutil.log("%s vuelve a contestar bien" % name)
+    except RuntimeError:
+        pass
 
 
 def reachable(url, wait=PROBE_WAIT):
