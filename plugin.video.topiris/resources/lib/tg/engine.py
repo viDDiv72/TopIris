@@ -414,6 +414,8 @@ class Engine(object):
                 if key in seen:
                     continue
                 seen.add(key)
+                if matcher.too_small(media["size"], season):
+                    continue
                 pts = matcher.score(media["name"], media["caption"], titles, year, season, episode)
                 if pts <= 0:
                     continue

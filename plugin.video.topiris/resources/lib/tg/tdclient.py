@@ -46,6 +46,9 @@ class TdClient(object):
         self._ids = itertools.count(1)
         self._waiters = {}
         self._lock = threading.Lock()
+        # Envío y destrucción del cliente nunca a la vez: mandar algo a un cliente ya destruido
+        # (un vídeo de Telegram en marcha al cerrarse Iris) puede cerrar Kodi (1.3.12).
+        self._send_lock = threading.Lock()
         self._running = False
         self._thread = None
         self.raw_state = ""
@@ -64,8 +67,20 @@ class TdClient(object):
         self._thread.daemon = True
         self._thread.start()
 
+    def _fail_waiters(self, why):
+        """Despierta a quien espera una respuesta: ya no va a llegar (1.3.12).
+
+        Antes esperaban hasta 10-15 s; con un vídeo de Telegram en marcha al actualizar Iris,
+        ese hilo seguía vivo y Kodi tenía que matar el servicio (visto en el PC el 26/12/2026)."""
+        with self._lock:
+            waiters, self._waiters = list(self._waiters.values()), {}
+        for waiter in waiters:
+            waiter[1] = {"@type": "error", "message": why, "code": 0}
+            waiter[0].set()
+
     def stop(self):
         self._running = False
+        self._fail_waiters("TDLib se está cerrando")
         if self._thread and self._thread is not threading.current_thread():
             self._thread.join(5)
             if self._thread.is_alive():
@@ -73,12 +88,13 @@ class TdClient(object):
                 # cerrar Kodi, especialmente con la librería nativa de Android.
                 kodiutil.log("TDLib: el hilo lector no terminó; no se destruye el cliente en uso")
                 return False
-        if self._handle:
-            try:
-                self._api.destroy(self._handle)
-            except Exception:
-                pass
-        self._handle = None
+        with self._send_lock:
+            handle, self._handle = self._handle, None
+            if handle:
+                try:
+                    self._api.destroy(handle)
+                except Exception:
+                    pass
         self._thread = None
         return True
 
@@ -96,7 +112,11 @@ class TdClient(object):
 
     # ------------------------------------------------------------------ E/S
     def _send(self, obj):
-        self._api.send(self._handle, json.dumps(obj).encode("utf-8"))
+        data = json.dumps(obj).encode("utf-8")
+        with self._send_lock:
+            if not self._handle or not self._running:
+                raise TdError("TDLib está cerrado")
+            self._api.send(self._handle, data)
 
     def call(self, obj, timeout=30):
         req_id = str(next(self._ids))
@@ -105,7 +125,14 @@ class TdClient(object):
             self._waiters[req_id] = waiter
         payload = dict(obj)
         payload["@extra"] = req_id
-        self._send(payload)
+        try:
+            self._send(payload)
+        except TdError:
+            with self._lock:
+                self._waiters.pop(req_id, None)
+            raise
+        if not self._running:
+            self._fail_waiters("TDLib se está cerrando")  # por si se paró justo entre medias
         if not waiter[0].wait(timeout):
             with self._lock:
                 self._waiters.pop(req_id, None)
@@ -144,6 +171,7 @@ class TdClient(object):
                 with self.files_changed:
                     self.files[f.get("id")] = f
                     self.files_changed.notify_all()
+        self._fail_waiters("TDLib se ha cerrado")
 
     def _on_auth(self, state):
         self.raw_state = state.get("@type", "")

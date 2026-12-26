@@ -83,6 +83,11 @@ class ResumeTracker(object):
                 kodiutil.log("Reanudación: siguiendo %s (inicio %ds)" % (pending["key"], pending.get("start", 0)))
         if self.active is None:
             return
+        if playing and path and not self._ours(path):
+            # Ha empezado otro vídeo sin pararse este (p. ej. desde la biblioteca de Kodi): antes se
+            # seguía apuntando su progreso en el capítulo de Iris, y hasta podía marcarlo visto (1.3.12).
+            kodiutil.log("Reanudación: ya suena otro vídeo; dejo de seguir %s" % self.active["key"])
+            playing = False
         if not playing:
             self._store()
             kodiutil.log("Reanudación: guardado %s en %ds de %ds" % (self.active["key"], self.pos, self.total))
@@ -117,6 +122,11 @@ class ResumeTracker(object):
                 return
         self.pos, self.total = now, total
         if time.time() - self.last_save >= SAVE_EVERY:
+            self._store()
+
+    def save_now(self):
+        """Al pararse Iris (actualización o salida de Kodi): se guarda por dónde va (1.3.12)."""
+        if self.active and self.landed:
             self._store()
 
     def _store(self):
@@ -341,7 +351,7 @@ def main():
             if monitor.waitForAbort(1):
                 break
         # Primero se cortan los vídeos de Telegram: su hilo era lo que impedía pararse a tiempo.
-        close_all(lambda: tg_cut_notice(player, marker), server.stop_streams)
+        close_all(tracker.save_now, lambda: tg_cut_notice(player, marker), server.stop_streams)
     finally:
         close_all(notice.close, ENGINE.shutdown, server.stop)
 

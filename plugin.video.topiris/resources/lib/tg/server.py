@@ -26,6 +26,24 @@ def port_file():
     return os.path.join(kodiutil.profile_path(), "tg_port.txt")
 
 
+def _send_all(wfile, conn, data, stopping):
+    """Envía todo; False si Iris se para antes. Con `send` se sabe cuánto ha salido: tras
+    una espera agotada no se pierde ni se repite nada del vídeo (1.3.12)."""
+    if conn is None:
+        wfile.write(data)
+        return True
+    view = memoryview(data)
+    while view:
+        if stopping is not None and stopping.is_set():
+            return False
+        try:
+            sent = conn.send(view)
+        except socket.timeout:
+            continue  # Kodi aún no lee (pausa o memoria llena): se vuelve a intentar
+        view = view[sent:]
+    return True
+
+
 class _Server(ThreadingMixIn, HTTPServer):
     daemon_threads = True
     allow_reuse_address = False
@@ -221,6 +239,12 @@ class _Handler(BaseHTTPRequestHandler):
         requested_until = -1   # hasta dónde se ha pedido a TDLib
         waiting_since = None
         stopping = getattr(getattr(self, "server", None), "stopping", None)
+        conn = getattr(self, "connection", None)
+        if conn is not None:
+            # Con espera corta: un envío bloqueado (Kodi con su memoria llena) no deja ver que
+            # Iris se está parando. En Windows, cortar la conexión desde otro hilo no lo despierta
+            # (visto en el PC el 26/12/2026: Kodi mataba el servicio). 1.3.12.
+            conn.settimeout(1.0)
         try:
             while pos <= end:
                 if stopping is not None and stopping.is_set():
@@ -254,7 +278,8 @@ class _Handler(BaseHTTPRequestHandler):
                 if not data:
                     time.sleep(0.2)
                     continue
-                self.wfile.write(data)
+                if not _send_all(self.wfile, conn, data, stopping):
+                    return
                 pos += len(data)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.timeout):
             pass

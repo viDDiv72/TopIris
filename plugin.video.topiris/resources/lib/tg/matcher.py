@@ -8,9 +8,17 @@ _EP_PATTERNS = (
     re.compile(r"s(\d{1,2})[ ._-]*e(\d{1,3})", re.I),
     re.compile(r"\b(\d{1,2})x(\d{1,3})\b", re.I),
     re.compile(r"temporada[ ._-]*(\d{1,2})[ ._-]*(?:cap(?:itulo)?|ep(?:isodio)?)[ ._-]*(\d{1,3})", re.I),
+    # «Cap.205» = 2x05 y «Cap.1012» = 10x12, como en las copias españolas (1.3.12; AllDebrid ya lo leía)
+    re.compile(r"(?<![a-z])cap(?:itulo)?[ ._-]*(\d{1,2})(\d{2})(?![\dp])", re.I),
 )
+# Tráilers y avances: no son la película ni el capítulo (1.3.12)
+# (sin \\b: en «House_of_the_Dragon_Trailer» el guion bajo cuenta como letra)
+_EXTRA = re.compile(r"(?<![a-z])(trailer|tr[aá]iler|teaser|featurette|sample|preview)(?![a-z])", re.I)
+MIN_MOVIE = 300 * 1024 * 1024   # una película de 720p o más no ocupa menos
+MIN_EPISODE = 40 * 1024 * 1024  # ni un capítulo de 7 minutos de dibujos
 _WHOLE_SEASON = re.compile(r"(temporada|season)[ ._-]*\d{1,2}[ ._-]*(completa|complete)|\bs\d{1,2}\b(?![ ._-]*e\d)", re.I)
-_RANGE = re.compile(r"e\d{1,3}[ ._-]*(?:-|al|a)[ ._-]*e?\d{1,3}", re.I)
+_RANGE = re.compile(r"e\d{1,3}[ ._-]*(?:-|al|a)[ ._-]*e?\d{1,3}"
+                    r"|(?<![a-z])cap(?:itulo)?[ ._-]*\d{3,4}[ ._-]*(?:_|-|al|a)[ ._-]*\d{3,4}", re.I)
 _YEAR = re.compile(r"\b(19[2-9]\d|20[0-4]\d)\b")
 _STOP = {"el", "la", "los", "las", "de", "del", "y", "a", "en", "the", "of", "and", "un", "una"}
 
@@ -52,9 +60,19 @@ def episode_of(blob):
     return []
 
 
+def too_small(size, season=None):
+    """True si el vídeo es demasiado pequeño para ser la película o el capítulo (tráiler)."""
+    size = int(size or 0)
+    if size <= 0:
+        return False  # sin tamaño no se descarta
+    return size < (MIN_EPISODE if season is not None else MIN_MOVIE)
+
+
 def score(file_name, caption, titles, year=None, season=None, episode=None):
     blob = "%s %s" % (file_name or "", caption or "")
     if not any(_title_hit(blob, t) for t in titles if t):
+        return 0
+    if _EXTRA.search(blob):
         return 0
     points = 60
     if season is not None and episode is not None:
