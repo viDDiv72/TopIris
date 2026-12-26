@@ -1,5 +1,14 @@
 # Cambios de Iris
 
+## 1.3.8
+Publicada desde 1.3.8~beta1 y 1.3.8~beta2:
+- Un servicio lento ya no se trata como cortado; el menú ya no espera a GitHub en cada vuelta y las fichas ya no esperan a TMDB si no contesta.
+- Telegram: el vídeo ya no se guarda entero en el aparato, se avisa si no cabe, se borran los restos tras un cierre brusco y no se espera 90 segundos si no contesta.
+- «No hay más capítulos por ahora» en series que siguen, en vez de «Serie finalizada».
+- Limpieza de la caché de TMDB al arrancar.
+- Ya no salen los enlaces en latino ni las copias antiguas que se hacían pasar por 1080p o 720p.
+- Torrents de temporada entera: Elementum sabe qué archivo es el capítulo.
+
 ## 1.3.8~beta2
 - Telegram: el vídeo ya no se guarda entero en el aparato mientras lo ves. Solo se baja un tramo de unos 300 MB por delante (antes, uno de 2 GB ocupaba 1,1 GB al minuto). Si no hay sitio para el vídeo, se avisa en vez de reproducirlo.
 - Telegram: si Kodi se cerró de golpe viendo un vídeo, al volver a arrancar se borra lo que quedó.
