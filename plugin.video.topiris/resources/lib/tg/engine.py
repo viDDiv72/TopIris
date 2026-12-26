@@ -156,15 +156,29 @@ class Engine(object):
         try:
             if self._stop_boot.is_set():
                 return
+            fresh = False
             if not native.installed():
                 if not allow_download:
                     self.phase = "off"
                     return
                 self.phase = "downloading"
                 native.install(progress=self._set_progress)
+                fresh = True
             self.phase = "loading"
             if self._api is None:
-                self._api = native.load()
+                try:
+                    self._api = native.load()
+                except native.NativeError as exc:
+                    # Una librería a medias (Kodi cerrado mientras se guardaba) dejaba Telegram
+                    # roto para siempre. Se baja de nuevo, como mucho una vez por semana (1.3.10).
+                    if fresh or not native.repair_due():
+                        raise
+                    kodiutil.log("Telegram: la librería no carga (%s); se descarga de nuevo" % exc)
+                    native.remove_for_repair()
+                    self.phase = "downloading"
+                    native.install(progress=self._set_progress)
+                    self.phase = "loading"
+                    self._api = native.load()
             if self._stop_boot.is_set():
                 return
             base = self.session_dir()

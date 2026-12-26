@@ -21,6 +21,7 @@ import datetime
 import itertools
 import json
 import os
+import queue as queue_mod
 import shutil
 import subprocess
 import sys
@@ -79,6 +80,24 @@ _stub_kodi()
 sys.path.insert(0, PLUGIN)
 from resources.lib import torrent_finder  # noqa: E402
 from resources.lib.keys import TMDB_KEY  # noqa: E402
+
+# Cada hilo puede limitarse a un proveedor (1.3.10). Peerflix bloquea mucho a GitHub: si se
+# le pregunta a la vez que a Torrentio, casi nunca contesta y el título se queda «sin saber»
+# para siempre (unos 4.000 en diciembre de 2026, ~1 de cada 3 películas con enlaces solo
+# en Peerflix). Ahora Torrentio va por la cola principal y lo que Torrentio no tiene pasa
+# a una cola aparte, solo para Peerflix, que va despacio y espera cuando se satura.
+_LANE = threading.local()
+_ALL_PROVIDERS = torrent_finder.providers
+
+
+def _lane_providers():
+    only = getattr(_LANE, "only", None)
+    return [p for p in _ALL_PROVIDERS() if only is None or p[0] == only]
+
+
+torrent_finder.providers = _lane_providers
+PEER_REST = 300   # si Peerflix sigue saturado, la cola lenta descansa 5 minutos y repite el título
+PEER_TRIES = 3
 
 
 def tmdb(path, **params):
@@ -265,9 +284,10 @@ def due(entry, row, now, today, fresh=False):
     return now - entry.get("ts", 0) > wait
 
 
-def check(kind, row, entry, deadline):
+def check(kind, row, entry, deadline, only=None):
     if time.time() > deadline:
         return None
+    _LANE.only = only
     imdb = (entry or {}).get("imdb") or ""
     if not imdb:
         ext = tmdb("/%s/%s/external_ids" % (kind, row["id"]))
@@ -297,6 +317,7 @@ def main():
     ap.add_argument("--minutes", type=float, default=300, help="tiempo máximo comprobando enlaces")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--gap", type=float, default=0.5, help="segundos entre consultas a Torrentio")
+    ap.add_argument("--peer-gap", type=float, default=3.0, help="segundos entre consultas a Peerflix (cola lenta)")
     ap.add_argument("--push", action="store_true", help="publicar en la rama catalogo (también a medias)")
     args = ap.parse_args()
 
@@ -356,15 +377,82 @@ def main():
     pending = [item for group in itertools.zip_longest(*queues) for item in group if item]
 
     torrent_finder.reset_limits()
-    # Ritmo suave. Con Torrentio se espera lo que haga falta tras un 429; Peerflix bloquea
-    # mucho a GitHub, así que si se satura descansa 10 min y esos títulos se repasan mañana.
-    torrent_finder.PATIENT = {"Torrentio"}
-    torrent_finder._MIN_GAP.update({"Torrentio": args.gap, "Peerflix": 1.5})
-    done = found = unsure = skipped = 0
-    last_push = time.time()
+    # Ritmo suave. Con Torrentio se espera lo que haga falta tras un 429. Peerflix va en su
+    # propia cola, de uno en uno y despacio, y si se satura se espera en vez de rendirse.
+    torrent_finder.PATIENT = {"Torrentio", "Peerflix"}
+    torrent_finder._MIN_GAP.update({"Torrentio": args.gap, "Peerflix": args.peer_gap})
+    count = {"done": 0, "found": 0, "unsure": 0, "skipped": 0, "peer_found": 0}
+    last_push = [time.time()]
     lock = threading.Lock()
+    peer_queue = queue_mod.Queue()
+    main_done = threading.Event()
+
+    def record(key, row, res):
+        """Guarda la respuesta. Devuelve False si no se sabe (se repasa mañana)."""
+        entry = state.get(key) or {}
+        if res["imdb"]:
+            entry["imdb"] = res["imdb"]
+        if res["ok"] is None or (not res["ok"] and not res["sure"]):
+            count["unsure"] += 1  # no se guarda el «no»: se repasa mañana
+            if entry:
+                state[key] = entry
+            return False
+        entry.update({"ok": bool(res["ok"]), "ts": int(time.time())})
+        if res["ok"]:
+            entry["row"] = row
+            if key in spain_dates:
+                entry["es"] = spain_dates[key]
+            count["found"] += 1
+        else:
+            entry.pop("row", None)
+        state[key] = entry
+        return True
+
+    def maybe_push():
+        if args.push and time.time() - last_push[0] > PUSH_EVERY:
+            # Se publica a medias cada 20 min: las listas de Kodi crecen sin esperar al final.
+            save(state_path, state)
+            write_lists(state, args.dir, today, {"partial": True})
+            publish(args.dir)
+            last_push[0] = time.time()
+
+    def peer_lane():
+        """Cola lenta: solo Peerflix, para lo que Torrentio no tiene."""
+        while True:
+            try:
+                key, kind, row = peer_queue.get(timeout=5)
+            except queue_mod.Empty:
+                if main_done.is_set() or time.time() > deadline:
+                    return
+                continue
+            res = None
+            for attempt in range(PEER_TRIES):
+                if time.time() > deadline:
+                    break
+                try:
+                    res = check(kind, row, state.get(key), deadline, only="Peerflix")
+                except Exception as exc:
+                    print("  %s (Peerflix): error %s" % (key, exc), flush=True)
+                    res = None
+                if res is not None and (res["ok"] or res["sure"]):
+                    break
+                if attempt + 1 < PEER_TRIES and time.time() + PEER_REST < deadline:
+                    print("  Peerflix no contesta: la cola lenta descansa %d min" % (PEER_REST // 60), flush=True)
+                    time.sleep(PEER_REST)
+                    with lock:
+                        torrent_finder.reset_limits()
+            with lock:
+                if res is None:
+                    count["skipped"] += 1
+                elif record(key, row, res) and res["ok"]:
+                    count["peer_found"] += 1
+                maybe_push()
+
+    lane = threading.Thread(target=peer_lane, name="Peerflix-lento", daemon=True)
+    lane.start()
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futures = {pool.submit(check, kind, row, state.get(key), deadline): (key, kind, row) for key, kind, row in pending}
+        futures = {pool.submit(check, kind, row, state.get(key), deadline, "Torrentio"): (key, kind, row)
+                   for key, kind, row in pending}
         for fut in as_completed(futures):
             key, kind, row = futures[fut]
             try:
@@ -372,41 +460,38 @@ def main():
             except Exception as exc:
                 print("  %s: error %s" % (key, exc), flush=True)
                 res = None
-            if res is None:
-                skipped += 1  # se acabó el tiempo (o falló TMDB): se hará mañana
-                continue
             with lock:
-                torrent_finder.reset_limits()  # Peerflix vuelve tras su descanso
-                done += 1
-                entry = state.get(key) or {}
-                if res["imdb"]:
+                if res is None:
+                    count["skipped"] += 1  # se acabó el tiempo (o falló TMDB): se hará mañana
+                    continue
+                torrent_finder.reset_limits()
+                count["done"] += 1
+                if res["imdb"] and not res["ok"] and res["sure"]:
+                    # Torrentio no tiene nada: le toca a Peerflix, en su cola lenta.
+                    entry = state.get(key) or {}
                     entry["imdb"] = res["imdb"]
-                if res["ok"] is None or (not res["ok"] and not res["sure"]):
-                    unsure += 1  # no se guarda el «no»: se repasa mañana
-                    if entry:
-                        state[key] = entry
-                else:
-                    entry.update({"ok": bool(res["ok"]), "ts": int(time.time())})
-                    if res["ok"]:
-                        entry["row"] = row
-                        if key in spain_dates:
-                            entry["es"] = spain_dates[key]
-                        found += 1
-                    else:
-                        entry.pop("row", None)
                     state[key] = entry
-                if done % 200 == 0:
-                    print("  %d/%d comprobados (%d nuevos con enlaces, %d sin respuesta) · %d min" % (
-                        done, len(pending), found, unsure, (time.time() - started) // 60), flush=True)
-                if args.push and time.time() - last_push > PUSH_EVERY:
-                    # Se publica a medias cada 20 min: las listas de Kodi crecen sin esperar al final.
-                    save(state_path, state)
-                    write_lists(state, args.dir, today, {"partial": True})
-                    publish(args.dir)
-                    last_push = time.time()
+                    peer_queue.put((key, kind, row))
+                else:
+                    record(key, row, res)
+                if count["done"] % 200 == 0:
+                    print("  %d/%d comprobados en Torrentio (%d nuevos con enlaces, %d sin respuesta, %d esperando a Peerflix) · %d min" % (
+                        count["done"], len(pending), count["found"], count["unsure"], peer_queue.qsize(),
+                        (time.time() - started) // 60), flush=True)
+                maybe_push()
+    main_done.set()
+    while lane.is_alive():
+        lane.join(timeout=60)
+        with lock:
+            maybe_push()
+            print("  Peerflix: quedan %d por mirar (%d nuevos con enlaces gracias a Peerflix) · %d min" % (
+                peer_queue.qsize(), count["peer_found"], (time.time() - started) // 60), flush=True)
+    left = peer_queue.qsize()
+    done, found, unsure, skipped = count["done"], count["found"], count["unsure"], count["skipped"] + left
 
     save(state_path, state)
     info = write_lists(state, args.dir, today, {"checked_now": done, "new_with_links": found,
+                                                "found_by_peerflix": count["peer_found"],
                                                 "no_answer": unsure, "left_for_tomorrow": skipped})
     print("Listo: %s" % json.dumps(info, ensure_ascii=False), flush=True)
     for name in ("movies", "estrenos", "series"):

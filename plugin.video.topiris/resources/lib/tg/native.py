@@ -15,6 +15,7 @@ import shutil
 import struct
 import subprocess
 import tarfile
+import time
 import urllib.request
 
 import xbmc
@@ -29,6 +30,11 @@ WIN_BUILDS = {
             "a22c36584b04047ce6754501feb62d587acb082a2d131dd394f291b1a934f4eb"),
 }
 ANDROID_BUNDLE = "https://github.com/up9cloud/android-libtdjson/releases/download/v1.8.52/jniLibs.tar.gz"
+# Huella del paquete publicado (GitHub la da en la release). Sin ella, en Android se cargaba
+# dentro de Kodi lo que hubiera en esa dirección sin comprobarlo (1.3.10).
+ANDROID_BUNDLE_SHA = "ef93f3ccc17de352ee3510b8a09e0b497908f891fae6a317e0b78b6f0c802022"
+REPAIR_GAP = 7 * 86400  # si la librería no carga, se vuelve a bajar como mucho una vez por semana
+_REPAIR_FLAG = ".reparada"
 
 
 class NativeError(Exception):
@@ -100,33 +106,82 @@ def _download(url, progress=None):
         return buf.getvalue()
 
 
+def _check_sha(blob, sha):
+    if hashlib.sha256(blob).hexdigest() != sha:
+        raise NativeError("La descarga de TDLib está corrupta (SHA-256 no coincide).")
+
+
+def _place(parts, target):
+    """Escribe cada archivo como «.part» y solo al final le pone su nombre.
+
+    Antes se escribía directamente con el nombre final: si Kodi se cerraba en ese
+    momento quedaba una librería a medias que installed() daba por buena (1.3.10).
+    La principal (la que mira installed()) se coloca la última."""
+    main = _lib_name()
+    ordered = sorted(parts, key=lambda item: item[0] == main)
+    staged = []
+    try:
+        for name, write in ordered:
+            tmp = os.path.join(target, name + ".part")
+            staged.append((tmp, os.path.join(target, name)))
+            with open(tmp, "wb") as fh:
+                write(fh)
+        for tmp, final in staged:
+            os.replace(tmp, final)
+    finally:
+        for tmp, _final in staged:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
 def install(progress=None):
     key = platform_key()
     target = _store_dir()
     if key.startswith("windows-"):
         url, sha = WIN_BUILDS[key.split("-", 1)[1]]
         blob = _download(url, progress)
-        if hashlib.sha256(blob).hexdigest() != sha:
-            raise NativeError("La descarga de TDLib está corrupta (SHA-256 no coincide).")
-        with open(os.path.join(target, "tdjson.dll"), "wb") as fh:
-            fh.write(blob)
+        _check_sha(blob, sha)
+        _place([("tdjson.dll", lambda fh: fh.write(blob))], target)
         return
     if key.startswith("android-"):
         abi = key.split("-", 1)[1]
         blob = _download(ANDROID_BUNDLE, progress)
-        found = False
+        _check_sha(blob, ANDROID_BUNDLE_SHA)
+        parts = []
         with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
             for member in tar.getmembers():
-                parts = member.name.replace("\\", "/").split("/")
-                if member.isfile() and abi in parts and parts[-1].endswith(".so"):
-                    src = tar.extractfile(member)
-                    with open(os.path.join(target, parts[-1]), "wb") as fh:
-                        shutil.copyfileobj(src, fh)
-                    found = found or parts[-1] == "libtdjson.so"
-        if not found:
+                bits = member.name.replace("\\", "/").split("/")
+                if member.isfile() and abi in bits and bits[-1].endswith(".so"):
+                    data = tar.extractfile(member).read()
+                    parts.append((bits[-1], lambda fh, data=data: fh.write(data)))
+        if not any(name == "libtdjson.so" for name, _w in parts):
             raise NativeError("El paquete TDLib no trae libtdjson.so para %s." % abi)
+        _place(parts, target)
         return
     raise NativeError("Telegram no está disponible en esta plataforma (%s)." % key)
+
+
+def repair_due():
+    """¿Se puede volver a bajar la librería porque no carga? (como mucho una vez por semana)."""
+    try:
+        return time.time() - os.path.getmtime(os.path.join(_store_dir(), _REPAIR_FLAG)) > REPAIR_GAP
+    except OSError:
+        return True
+
+
+def remove_for_repair():
+    """Borra la librería que no carga y apunta cuándo, para no repetirlo en bucle."""
+    folder = _store_dir()
+    with open(os.path.join(folder, _REPAIR_FLAG), "w") as fh:
+        fh.write(str(int(time.time())))
+    for name in os.listdir(folder):
+        if name.endswith((".so", ".dll", ".part")):
+            try:
+                os.remove(os.path.join(folder, name))
+            except OSError:
+                pass
 
 
 # --------------------------------------------------------------------------- carga
