@@ -96,6 +96,7 @@ def refresh_all():
 
 
 CHECK_GAP = 60   # como mucho una consulta por minuto (volver al menú también lo abre)
+RETRY_GAP = 600  # si GitHub no contesta, no se le vuelve a preguntar en 10 minutos
 
 
 def check_updates(timeout=6):
@@ -109,7 +110,7 @@ def check_updates(timeout=6):
             saved = json.load(fh)
     except (OSError, ValueError):
         saved = {}
-    if time.time() - saved.get("checked", 0) < CHECK_GAP:
+    if time.time() - saved.get("checked", 0) < CHECK_GAP or time.time() < saved.get("retry", 0):
         return False
     try:
         req = urllib.request.Request(BASE + "info.json", headers={"User-Agent": "Kodi Iris/1.0"})
@@ -117,6 +118,12 @@ def check_updates(timeout=6):
             updated = json.loads(resp.read().decode("utf-8")).get("updated")
     except Exception as exc:
         kodiutil.log("Catálogo: no se pudo mirar si hay listas nuevas (%s)" % exc)
+        # Sin esto, cada vuelta al menú volvía a esperar a GitHub (6 s) mientras no contestara.
+        saved["retry"] = int(time.time()) + RETRY_GAP
+        try:
+            kodiutil.write_json_path(info_path, saved)
+        except OSError:
+            pass
         return False
     changed = bool(updated) and updated != saved.get("updated")
     if changed:

@@ -1,5 +1,10 @@
 # Cambios de Iris
 
+## 1.3.8~beta1
+- Si Torrentio o AllDebrid conectan pero tardan en contestar, ya no se dan por cortados durante 10 minutos: Torrentio se reintenta una vez, como antes de la 1.3.5. Solo se dan por cortados si no se puede conectar (días de partido).
+- Si GitHub no contesta, el menú principal ya no espera 6 segundos cada vez que vuelves a él: no se le pregunta otra vez en 10 minutos.
+- Si TMDB no contesta, las fichas usan su copia guardada en 5 segundos como mucho (antes, 20 por consulta) y durante 10 minutos sin esperar.
+
 ## 1.3.7
 Publicada desde 1.3.7~beta1:
 - Ya no salen los torrents con menos de 3 peers cuando la misma fuente tiene otro enlace con más.

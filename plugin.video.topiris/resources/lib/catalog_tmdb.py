@@ -8,7 +8,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import kodiutil
+from . import kodiutil, net_guard
 
 API_ROOT = "https://api.themoviedb.org/3"
 POSTER = "https://image.tmdb.org/t/p/w500"
@@ -55,6 +55,15 @@ def _fetch(path, params=None, ttl=3600):
                 return cached
         except (OSError, ValueError):
             cached = None
+    # Si TMDB no contesta, se usa la copia guardada sin esperar 20 s en cada consulta (1.3.8).
+    if cached is not None and net_guard.is_down("TMDB"):
+        return cached
+    if not net_guard.reachable(url):
+        net_guard.mark_down("TMDB")
+        if cached is not None:
+            kodiutil.log("TMDB sin conexión; se usa la caché anterior")
+            return cached
+        raise TmdbError("No se pudo conectar con TMDB.")
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:

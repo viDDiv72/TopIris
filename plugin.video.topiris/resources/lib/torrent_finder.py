@@ -158,13 +158,11 @@ def _parse(provider, stream):
 
 
 def _cut(exc):
-    """True si el fallo es de conexión (no contesta), no una respuesta de error del servidor."""
-    if isinstance(exc, Unreachable):
-        return True
-    if isinstance(exc, urllib.error.HTTPError):
-        return False
-    reason = getattr(exc, "reason", exc)
-    return isinstance(exc, (OSError, urllib.error.URLError)) and isinstance(reason, (OSError, TimeoutError))
+    """True solo si no se ha podido conectar con el servidor (corte de los días de partido).
+
+    Si conecta pero tarda en contestar, el servicio va lento, no está cortado: se reintenta
+    como siempre y no se deja de preguntarle (1.3.8)."""
+    return isinstance(exc, Unreachable)
 
 
 def _query(provider, base, kind, imdb_id, season, episode, bucket, errors, ok=None):

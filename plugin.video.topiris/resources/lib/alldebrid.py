@@ -140,9 +140,9 @@ def _call(path, data=None, auth=None):
         except Exception:
             raise AllDebridError("AllDebrid no responde (error %d)" % exc.code)
     except Exception as exc:
+        # Ya se ha podido conectar: si tarda o falla aquí, va lento, no está cortado. No se deja
+        # de preguntarle (1.3.8); si de verdad se ha cortado, la próxima comprobación lo verá.
         kodiutil.log("AllDebrid: %s falló (%s)" % (path, type(exc).__name__))
-        if isinstance(exc, OSError):  # no contesta (no es una respuesta rara)
-            net_guard.mark_down("AllDebrid")
         raise AllDebridError("AllDebrid no responde")
     if not isinstance(answer, dict) or answer.get("status") != "success":
         _fail((answer or {}).get("error") if isinstance(answer, dict) else None, auth is None)

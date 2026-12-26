@@ -154,12 +154,13 @@ class AllDebridCutTests(unittest.TestCase):
             ad._call("v4/user")
         self.assertEqual(self.opened, [])
 
-    def test_si_se_corta_a_mitad_tambien_se_deja(self):
+    def test_si_conecta_pero_tarda_no_se_deja(self):
+        # 1.3.8 (aprobado por el usuario): conectar y tardar es ir lento, no estar cortado.
         net_guard.reachable = lambda url, wait=0: True
         with self.assertRaises(ad.AllDebridError):
             ad._call("v4/user")
         self.assertEqual(len(self.opened), 1)
-        self.assertTrue(net_guard.is_down("AllDebrid"))
+        self.assertFalse(net_guard.is_down("AllDebrid"))
 
 
 class OddAnswerTests(unittest.TestCase):
