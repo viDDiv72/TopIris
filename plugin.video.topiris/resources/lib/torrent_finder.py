@@ -266,7 +266,8 @@ def find(kind, imdb_id, season=None, episode=None, with_dead=False):
     alive = best_per_quality(alive, lambda x: x["provider"])
     alive.sort(key=lambda x: (QUALITY_ORDER.get(x["quality"], 0), x["peers"]), reverse=True)
     if with_dead:
-        dead = [dict(x, dead=True) for x in unique if x["peers"] < minimum and x["quality"] in wanted]
+        dead = [dict(x, dead=True) for x in unique
+                if x["peers"] < minimum and x["quality"] in wanted and not is_latino(x)]
         dead.sort(key=lambda x: (QUALITY_ORDER.get(x["quality"], 0), x["size"]), reverse=True)
         dead = best_per_quality(dead, lambda x: x["provider"])
         hidden -= len(dead)

@@ -107,6 +107,21 @@ class PlayIndexTests(NavTestCase):
         self.assertEqual(sent["idx"], 4)
 
 
+class LatinoDeadTests(unittest.TestCase):
+    def test_con_alldebrid_tampoco_sale_el_latino(self):
+        orig = (tf._get_json, tf.providers, tf.allowed_qualities)
+        try:
+            tf.providers = lambda: [("Peerflix", "https://p.ejemplo.test")]
+            tf.allowed_qualities = lambda: {"4K", "1080p", "720p"}
+            tf._get_json = lambda url, timeout=0: {"streams": [
+                {"infoHash": "d" * 40, "name": "Peerflix 4K", "title": "Peli.2160p.ESP.LATINO\n👤 0"},
+                {"infoHash": "e" * 40, "name": "Peerflix 1080p", "title": "Peli [BluRay 1080p][Castellano]\n👤 0"}]}
+            shown, _, _ = tf.find("movie", "tt139", with_dead=True)
+            self.assertEqual([x["hash"] for x in shown], ["e" * 40])
+        finally:
+            tf._get_json, tf.providers, tf.allowed_qualities = orig
+
+
 class FileIndexTests(unittest.TestCase):
     def test_se_pasa_el_archivo_del_capitulo(self):
         url = elementum_link.build_url("magnet:?xt=urn:btih:" + "a" * 40, "tv", 84958, 1, 1, "tok", 9)
