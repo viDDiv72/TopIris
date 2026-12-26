@@ -1,5 +1,8 @@
 # Cambios de Iris
 
+## 1.3.13
+- Igual que 1.3.13~beta1.
+
 ## 1.3.13~beta1
 - Fichas: si Peerflix (o Torrentio) se conecta pero no contesta, la primera ficha le espera como siempre y las siguientes, durante 10 minutos, solo 4 segundos. Los enlaces del otro servicio salen enseguida. En cuanto vuelve a contestar, se le espera como siempre.
 
