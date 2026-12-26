@@ -24,8 +24,7 @@ def warm_lists(monitor):
     if monitor.waitForAbort(20):
         return
     try:
-        catalog.refresh_all()
-        catalog.check_updates()
+        catalog.sync()
     except Exception as exc:
         kodiutil.log("Catálogo: fallo al descargar (%s)" % exc)
     try:
@@ -70,8 +69,13 @@ class ResumeTracker(object):
 
     def tick(self, playing, path):
         if playing and self.active is None and self._ours(path):
-            pending = resume.take_pending()
-            if pending:
+            pending = resume.claim_pending(path)
+            if pending and pending.get("resumed"):
+                # Iris se ha actualizado con el vídeo en marcha: se sigue sin saltar a ningún sitio.
+                self.active, self.seeked, self.landed, self.pos, self.total = pending, True, True, 0.0, 0.0
+                self.skip = None
+                kodiutil.log("Reanudación: sigo %s tras reiniciarse Iris" % pending["key"])
+            elif pending:
                 start = float(pending.get("start") or 0)
                 # Hasta que el salto llegue de verdad, la posición buena es la guardada.
                 self.active, self.seeked, self.landed, self.pos, self.total = pending, False, start <= 0, start, 0.0
@@ -88,6 +92,7 @@ class ResumeTracker(object):
                 self.finished = key
             elif key.startswith("tv:") and self.total > 0 and self.pos / self.total >= resume.WATCHED_RATIO:
                 self.finished = key  # capítulo visto del todo: toca el siguiente
+            resume.release_pending(key)
             self.active = None
             return
         try:
@@ -219,9 +224,37 @@ def close_all(*steps):
             kodiutil.log("Cierre: fallo en %s (%s)" % (getattr(step, "__name__", step), exc))
 
 
+def stop_aware(monitor):
+    """Lo que el servicio hace por detrás deja de esperar en cuanto Kodi pide parar Iris.
+
+    Kodi da 5 segundos al servicio para pararse (al actualizar Iris o al salir); si un
+    hilo seguía bajando listas o preguntando a TMDB, lo mataba, y en Android eso puede
+    cerrar Kodi (comprobado en el PC el 26/12/2026). 1.3.11."""
+    from resources.lib import catalog, catalog_tmdb
+    catalog.SHOULD_STOP = monitor.abortRequested
+    catalog.READ_TIMEOUT = 4
+    catalog_tmdb.SHOULD_STOP = monitor.abortRequested
+    catalog_tmdb.TIMEOUT = 4
+    catalog_tmdb.TRIES = 3
+
+
+def tg_cut_notice(player, marker):
+    """Si se para Iris con un vídeo de Telegram en marcha (actualización), se avisa: el
+    vídeo se va a cortar porque lo daba el Iris que se está cerrando."""
+    try:
+        if player.isPlayingVideo() and marker in player.getPlayingFile():
+            xbmc.executebuiltin('Notification("Iris","Iris se está actualizando: vuelve a abrir el vídeo",8000)')
+    except Exception:
+        pass
+
+
 def main():
     kodiutil.profile_path()  # se apunta ahora: al actualizar Iris, Kodi ya no la sabe dar
     monitor = xbmc.Monitor()
+    try:
+        stop_aware(monitor)
+    except Exception as exc:
+        kodiutil.log("Servicio: no se pudieron acortar las esperas (%s)" % exc)
     player = EndWatcher()
     server = LocalServer()
     if not server.start():
@@ -307,6 +340,8 @@ def main():
                 kodiutil.log("Servicio: error en una vuelta (%s: %s)" % (type(exc).__name__, exc))
             if monitor.waitForAbort(1):
                 break
+        # Primero se cortan los vídeos de Telegram: su hilo era lo que impedía pararse a tiempo.
+        close_all(lambda: tg_cut_notice(player, marker), server.stop_streams)
     finally:
         close_all(notice.close, ENGINE.shutdown, server.stop)
 

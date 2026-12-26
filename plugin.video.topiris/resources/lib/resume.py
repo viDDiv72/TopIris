@@ -138,6 +138,34 @@ def set_pending(key, start, info):
     kodiutil.write_json(PENDING, data)
 
 
+def claim_pending(path, max_age=900):
+    """Servicio: recoge el «pendiente» al arrancar el vídeo, sin borrarlo hasta que acabe.
+
+    Antes se borraba al recogerlo: si Kodi actualizaba Iris con el vídeo en marcha, el
+    servicio nuevo no sabía qué se estaba viendo y dejaba de guardar por dónde iba, de
+    marcarlo como visto y de ofrecer el siguiente capítulo (1.3.11). Ahora se marca como
+    recogido junto con el vídeo; el servicio nuevo solo lo vuelve a coger si es ese mismo vídeo."""
+    data = kodiutil.read_json(PENDING, {})
+    if not isinstance(data, dict) or not data.get("key"):
+        return None
+    if data.get("claimed"):
+        if path and data.get("path") == path:
+            return dict(data, resumed=True)
+        return None
+    if time.time() - data.get("ts", 0) > max_age:
+        return None
+    data.update({"claimed": True, "path": path})
+    kodiutil.write_json(PENDING, data)
+    return data
+
+
+def release_pending(key):
+    """El vídeo ha terminado: se borra su «pendiente» (si no lo ha sustituido ya otro)."""
+    data = kodiutil.read_json(PENDING, {})
+    if isinstance(data, dict) and data.get("claimed") and data.get("key") == key:
+        kodiutil.write_json(PENDING, {})
+
+
 def take_pending(max_age=900):
     data = kodiutil.read_json(PENDING, {})
     if not data or time.time() - data.get("ts", 0) > max_age:

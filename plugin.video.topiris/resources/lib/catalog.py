@@ -17,6 +17,30 @@ from . import kodiutil
 BASE = "https://raw.githubusercontent.com/viDDiv72/TopIris/catalogo/"
 NAMES = ("movies", "estrenos", "series")
 TTL = 2 * 3600   # cada cuánto se mira si GitHub tiene una lista nueva
+# El servicio pone aquí monitor.abortRequested y una espera corta: así, si Kodi para Iris
+# (actualización) mientras baja las listas, se para a tiempo y Kodi no lo mata (1.3.11).
+SHOULD_STOP = None
+READ_TIMEOUT = 30
+PIECE = 64 * 1024
+
+
+class Stopped(Exception):
+    pass
+
+
+def _stop_now():
+    return bool(SHOULD_STOP and SHOULD_STOP())
+
+
+def _read_all(resp):
+    parts = []
+    while True:
+        if _stop_now():
+            raise Stopped("Kodi está parando Iris")
+        piece = resp.read(PIECE)
+        if not piece:
+            return b"".join(parts)
+        parts.append(piece)
 _KNOWN_SIGNATURE = None
 _KNOWN_LINKS = set()
 
@@ -28,8 +52,10 @@ def _path(name):
 def _download(name):
     req = urllib.request.Request(BASE + name + ".json", headers={
         "User-Agent": "Kodi Iris/1.0", "Accept-Encoding": "gzip"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        raw = resp.read()
+    if _stop_now():
+        raise Stopped("Kodi está parando Iris")
+    with urllib.request.urlopen(req, timeout=READ_TIMEOUT) as resp:
+        raw = _read_all(resp)
         if resp.headers.get("Content-Encoding") == "gzip":
             raw = gzip.decompress(raw)
     rows = json.loads(raw.decode("utf-8"))
@@ -99,18 +125,47 @@ CHECK_GAP = 60   # como mucho una consulta por minuto (volver al menú también 
 RETRY_GAP = 600  # si GitHub no contesta, no se le vuelve a preguntar en 10 minutos
 
 
+def sync():
+    """Servicio: una sola pasada. Antes se bajaban las listas por viejas (refresh_all) y
+    justo después otra vez por nuevas (check_updates): el doble de rato en que una
+    actualización de Iris podía pillar al servicio a medias (1.3.11)."""
+    result = _check(min(6, READ_TIMEOUT), force=True)
+    if result is None:
+        refresh_all()  # sin respuesta de info.json: se hace como antes
+        return
+    now = time.time()
+    for name in NAMES:
+        if _stop_now():
+            return
+        path = _path(name)
+        if not os.path.exists(path):
+            _fetch_and_save(name)
+        else:
+            try:
+                os.utime(path, (now, now))  # GitHub no tiene nada más nuevo: la copia vale
+            except OSError:
+                pass
+
+
 def check_updates(timeout=6):
     """Mira info.json (unos pocos bytes) y, si GitHub publicó listas nuevas, las baja.
 
     Se llama al abrir Iris: así las portadas nuevas salen en cuanto GitHub las
     publica, sin esperar a que caduque la copia del equipo."""
+    return bool(_check(timeout))
+
+
+def _check(timeout, force=False):
+    """True si había listas nuevas y se han bajado, False si no hacía falta, None si no se pudo mirar."""
     info_path = os.path.join(kodiutil.profile_path(), "catalog_info.json")
     try:
         with open(info_path, "r", encoding="utf-8") as fh:
             saved = json.load(fh)
     except (OSError, ValueError):
         saved = {}
-    if time.time() - saved.get("checked", 0) < CHECK_GAP or time.time() < saved.get("retry", 0):
+    if time.time() < saved.get("retry", 0):
+        return None
+    if time.time() - saved.get("checked", 0) < CHECK_GAP and not force:
         return False
     try:
         req = urllib.request.Request(BASE + "info.json", headers={"User-Agent": "Kodi Iris/1.0"})
@@ -124,13 +179,14 @@ def check_updates(timeout=6):
             kodiutil.write_json_path(info_path, saved)
         except OSError:
             pass
-        return False
+        return None
     changed = bool(updated) and updated != saved.get("updated")
     if changed:
         with ThreadPoolExecutor(max_workers=len(NAMES)) as pool:
             ok = all(pool.map(_fetch_and_save, NAMES))
         if not ok:
             updated = saved.get("updated")  # se reintenta la próxima vez
+            changed = None
         kodiutil.log("Catálogo: listas nuevas de GitHub (%s)" % updated)
     kodiutil.write_json_path(info_path, {"updated": updated, "checked": int(time.time())})
     return changed

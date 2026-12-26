@@ -89,13 +89,17 @@ def installed():
     return os.path.isfile(os.path.join(_store_dir(), _lib_name()))
 
 
-def _download(url, progress=None):
+def _download(url, progress=None, should_stop=None):
     req = urllib.request.Request(url, headers={"User-Agent": "Kodi Iris/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    # Espera corta por lectura y parada entre trozos: si Kodi para Iris (actualización)
+    # en mitad de los 39 MB, se deja a tiempo y Kodi no tiene que matarlo (1.3.11).
+    with urllib.request.urlopen(req, timeout=4 if should_stop else 60) as resp:
         total = int(resp.headers.get("Content-Length") or 0)
         buf = io.BytesIO()
         done = 0
         while True:
+            if should_stop and should_stop():
+                raise NativeError("Descarga de TDLib cancelada: Kodi está parando Iris.")
             chunk = resp.read(256 * 1024)
             if not chunk:
                 break
@@ -136,18 +140,18 @@ def _place(parts, target):
                 pass
 
 
-def install(progress=None):
+def install(progress=None, should_stop=None):
     key = platform_key()
     target = _store_dir()
     if key.startswith("windows-"):
         url, sha = WIN_BUILDS[key.split("-", 1)[1]]
-        blob = _download(url, progress)
+        blob = _download(url, progress, should_stop)
         _check_sha(blob, sha)
         _place([("tdjson.dll", lambda fh: fh.write(blob))], target)
         return
     if key.startswith("android-"):
         abi = key.split("-", 1)[1]
-        blob = _download(ANDROID_BUNDLE, progress)
+        blob = _download(ANDROID_BUNDLE, progress, should_stop)
         _check_sha(blob, ANDROID_BUNDLE_SHA)
         parts = []
         with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:

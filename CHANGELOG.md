@@ -1,5 +1,13 @@
 # Cambios de Iris
 
+## 1.3.11~beta1
+Que una actualización de Iris no haga que Kodi tenga que matarlo (en Android eso puede cerrar Kodi):
+- Telegram: con un vídeo en marcha, Iris corta la conexión al pararse y avisa «Iris se está actualizando: vuelve a abrir el vídeo». Antes Kodi lo mataba a los 5 segundos.
+- Listas del menú: la bajada va por trozos y se para si Kodi lo pide; al encender Kodi ya no se bajan dos veces.
+- Telegram: la descarga de reparación del motor también se para si Kodi lo pide.
+- Siguiente capítulo: las preguntas a TMDB que hace Iris por detrás esperan como mucho 4 segundos (con 3 intentos) y no se repiten si Kodi está parando Iris.
+- Torrents: si Iris se actualiza con un vídeo en marcha, el Iris nuevo sigue ese capítulo (por dónde vas, «visto» y siguiente capítulo).
+
 ## 1.3.10
 Publicada desde 1.3.10~beta1:
 - Telegram en Android: el motor que se descarga se comprueba con su huella antes de instalarlo, igual que en Windows.

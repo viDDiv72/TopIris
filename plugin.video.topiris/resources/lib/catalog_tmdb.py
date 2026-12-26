@@ -19,6 +19,11 @@ try:
 except ImportError:  # copia sin claves (código fuente de GitHub)
     FALLBACK_KEY = ""
 USER_AGENT = "Kodi Iris/1.0"
+# El servicio los cambia (1.3.11): esperas cortas, reintentos y SHOULD_STOP, para que una
+# pregunta a TMDB al acabar un capítulo no impida que Kodi pare Iris al actualizarlo.
+TIMEOUT = 20
+TRIES = 1
+SHOULD_STOP = None
 
 
 class TmdbError(Exception):
@@ -58,7 +63,7 @@ def _fetch(path, params=None, ttl=3600):
     # Si TMDB no contesta, se usa la copia guardada sin esperar 20 s en cada consulta (1.3.8).
     if cached is not None and net_guard.is_down("TMDB"):
         return cached
-    if not net_guard.reachable(url):
+    if not net_guard.reachable(url, wait=min(net_guard.PROBE_WAIT, TIMEOUT)):
         net_guard.mark_down("TMDB")
         if cached is not None:
             kodiutil.log("TMDB sin conexión; se usa la caché anterior")
@@ -66,8 +71,7 @@ def _fetch(path, params=None, ttl=3600):
         raise TmdbError("No se pudo conectar con TMDB.")
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        data = _open_json(req)
     except urllib.error.HTTPError as exc:
         if exc.code == 401:
             raise TmdbError("La clave de TMDB no es válida. Revísala en Ajustes.")
@@ -88,6 +92,18 @@ def _fetch(path, params=None, ttl=3600):
         except OSError:
             pass
     return data
+
+
+def _open_json(req):
+    for attempt in range(1, TRIES + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError:
+            raise
+        except Exception:
+            if attempt >= TRIES or (SHOULD_STOP and SHOULD_STOP()):
+                raise
 
 
 def purge_cache(max_age=7 * 86400):

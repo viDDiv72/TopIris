@@ -30,6 +30,25 @@ class _Server(ThreadingMixIn, HTTPServer):
     daemon_threads = True
     allow_reuse_address = False
 
+    def __init__(self, *args, **kwargs):
+        HTTPServer.__init__(self, *args, **kwargs)
+        # Conexiones abiertas y aviso de parada: al actualizar Iris, un vídeo de Telegram en
+        # marcha dejaba un hilo enviando datos y Kodi tenía que matar el servicio (1.3.11).
+        self.stopping = threading.Event()
+        self.active = set()
+        self.active_lock = threading.Lock()
+
+    def cut_streams(self):
+        self.stopping.set()
+        with self.active_lock:
+            conns = list(self.active)
+        for conn in conns:
+            try:
+                conn.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        return len(conns)
+
 
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
@@ -37,6 +56,19 @@ class _Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+    def setup(self):
+        BaseHTTPRequestHandler.setup(self)
+        with self.server.active_lock:
+            self.server.active.add(self.connection)
+
+    def finish(self):
+        with self.server.active_lock:
+            self.server.active.discard(self.connection)
+        try:
+            BaseHTTPRequestHandler.finish(self)
+        except OSError:
+            pass
 
     # ---------------------------------------------------------------- utilidades
     def _json(self, data, code=200):
@@ -188,8 +220,11 @@ class _Handler(BaseHTTPRequestHandler):
         requested_at = None
         requested_until = -1   # hasta dónde se ha pedido a TDLib
         waiting_since = None
+        stopping = getattr(getattr(self, "server", None), "stopping", None)
         try:
             while pos <= end:
+                if stopping is not None and stopping.is_set():
+                    return  # Iris se está parando (actualización o salida de Kodi)
                 avail = ENGINE.ready_bytes(fid, pos)
                 now = time.time()
                 if pos + READ_AHEAD // 2 > requested_until:
@@ -251,8 +286,16 @@ class LocalServer(object):
         kodiutil.log("Servidor local en 127.0.0.1:%d" % self.port)
         return True
 
+    def stop_streams(self):
+        """Corta los vídeos de Telegram en marcha para que el servicio pueda pararse a tiempo."""
+        if self.httpd:
+            cut = self.httpd.cut_streams()
+            if cut:
+                kodiutil.log("Servidor local: %d conexiones cortadas al parar" % cut)
+
     def stop(self):
         if self.httpd:
+            self.httpd.cut_streams()
             self.httpd.shutdown()
             self.httpd.server_close()
             self.httpd = None

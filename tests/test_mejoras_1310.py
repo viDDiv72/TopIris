@@ -57,7 +57,7 @@ class AndroidInstallTests(KodiCase):
         self.blob = android_bundle({"jniLibs/arm64-v8a/libtdjson.so": b"LIB" * 100,
                                     "jniLibs/arm64-v8a/libc++_shared.so": b"CPP" * 10,
                                     "jniLibs/x86/libtdjson.so": b"OTRO"})
-        self.native._download = lambda url, progress=None: self.blob
+        self.native._download = lambda url, progress=None, should_stop=None: self.blob
 
     def files(self):
         return sorted(os.listdir(self.native._store_dir()))
@@ -101,7 +101,7 @@ class RepairTests(KodiCase):
         with open(os.path.join(folder, "tdjson.dll"), "wb") as fh:
             fh.write(b"MEDIA")  # librería a medias
         self.installs = []
-        self.native.install = lambda progress=None: self.installs.append(1) or open(
+        self.native.install = lambda progress=None, should_stop=None: self.installs.append(1) or open(
             os.path.join(folder, "tdjson.dll"), "wb").close()
         self.loads = []
 

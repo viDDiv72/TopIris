@@ -162,7 +162,7 @@ class Engine(object):
                     self.phase = "off"
                     return
                 self.phase = "downloading"
-                native.install(progress=self._set_progress)
+                native.install(progress=self._set_progress, should_stop=self._stop_boot.is_set)
                 fresh = True
             self.phase = "loading"
             if self._api is None:
@@ -176,7 +176,7 @@ class Engine(object):
                     kodiutil.log("Telegram: la librería no carga (%s); se descarga de nuevo" % exc)
                     native.remove_for_repair()
                     self.phase = "downloading"
-                    native.install(progress=self._set_progress)
+                    native.install(progress=self._set_progress, should_stop=self._stop_boot.is_set)
                     self.phase = "loading"
                     self._api = native.load()
             if self._stop_boot.is_set():
