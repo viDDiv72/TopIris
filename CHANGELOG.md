@@ -1,6 +1,7 @@
 # Cambios de Iris
 
-## 1.3.9~beta1
+## 1.3.9
+Publicada desde 1.3.9~beta1:
 - Con AllDebrid vinculado, los enlaces «sin peers» que salen al final de la lista tampoco enseñan los que dicen «latino» (se escapaban del filtro de la 1.3.8).
 
 ## 1.3.8
