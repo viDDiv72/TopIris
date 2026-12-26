@@ -31,6 +31,10 @@ class TdError(Exception):
         self.code = code
 
 
+class TdTimeout(TdError):
+    """TDLib no ha contestado a tiempo (por ejemplo, sin conexión con Telegram)."""
+
+
 class TdClient(object):
     def __init__(self, api, database_dir, files_dir, api_id, api_hash):
         self._api = api
@@ -105,7 +109,7 @@ class TdClient(object):
         if not waiter[0].wait(timeout):
             with self._lock:
                 self._waiters.pop(req_id, None)
-            raise TdError("TDLib no respondió a %s" % obj.get("@type"))
+            raise TdTimeout("TDLib no respondió a %s" % obj.get("@type"))
         result = waiter[1]
         if result.get("@type") == "error":
             raise TdError(result.get("message", "Error de Telegram"), result.get("code", 0))

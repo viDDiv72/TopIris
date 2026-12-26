@@ -1,5 +1,15 @@
 # Cambios de Iris
 
+## 1.3.8~beta2
+- Telegram: el vídeo ya no se guarda entero en el aparato mientras lo ves. Solo se baja un tramo de unos 300 MB por delante (antes, uno de 2 GB ocupaba 1,1 GB al minuto). Si no hay sitio para el vídeo, se avisa en vez de reproducirlo.
+- Telegram: si Kodi se cerró de golpe viendo un vídeo, al volver a arrancar se borra lo que quedó.
+- Telegram: si no contesta, ya no se hacen las demás búsquedas (antes, hasta 90 segundos de espera) y no se le busca en 10 minutos.
+- Al acabar el último capítulo disponible de una serie que sigue, el aviso dice «No hay más capítulos por ahora: … continúa» en vez de «Serie finalizada».
+- La caché de TMDB borra las copias de más de 7 días al arrancar Kodi.
+- Ya no salen los enlaces cuyo nombre dice «latino» (sin decir también «castellano»).
+- Las copias antiguas (XviD, .avi, BDrip, HDRip...) cuyo nombre no dice la resolución ya no salen como 1080p o 720p: son baja calidad y no se enseñan.
+- Torrents de temporada entera: se le dice a Elementum qué archivo es el capítulo, para que no tenga que adivinarlo.
+
 ## 1.3.8~beta1
 - Si Torrentio o AllDebrid conectan pero tardan en contestar, ya no se dan por cortados durante 10 minutos: Torrentio se reintenta una vez, como antes de la 1.3.5. Solo se dan por cortados si no se puede conectar (días de partido).
 - Si GitHub no contesta, el menú principal ya no espera 6 segundos cada vez que vuelves a él: no se le pregunta otra vez en 10 minutos.

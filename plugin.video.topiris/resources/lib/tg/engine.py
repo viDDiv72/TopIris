@@ -7,7 +7,7 @@ import time
 
 from .. import kodiutil
 from . import matcher, native
-from .tdclient import TdClient, TdError
+from .tdclient import TdClient, TdError, TdTimeout
 
 try:
     from ..keys import TG_API_ID as DEFAULT_API_ID, TG_API_HASH as DEFAULT_API_HASH
@@ -171,6 +171,7 @@ class Engine(object):
             self._restore_if_lost()
             api_id = kodiutil.setting("tg_api_id", DEFAULT_API_ID).strip() or DEFAULT_API_ID
             api_hash = kodiutil.setting("tg_api_hash", DEFAULT_API_HASH).strip() or DEFAULT_API_HASH
+            self._drop_leftovers(os.path.join(base, "files"))
             client = TdClient(self._api, os.path.join(base, "db"), os.path.join(base, "files"), api_id, api_hash)
             client.start()
             accepted = ("phone", "code", "password", "ready", "email", "email_code", "register", "closed")
@@ -345,8 +346,35 @@ class Engine(object):
             "duration": int(box.get("duration") or 0),
         }
 
+    # Carpetas de TDLib donde quedan los vídeos vistos por Telegram (1.3.8).
+    LEFTOVER_DIRS = ("videos", "documents", "animations", "video_notes", "temp")
+    SLOW_FOR = 600   # si Telegram no contesta a una búsqueda, no se le busca en 10 minutos
+
+    @classmethod
+    def _drop_leftovers(cls, files_dir):
+        """Borra los vídeos que quedaron de antes (si Kodi se cerró de golpe viendo uno, no se
+        borraron). Se hace antes de arrancar TDLib, así que nunca hay uno viéndose."""
+        freed = 0
+        for sub in cls.LEFTOVER_DIRS:
+            folder = os.path.join(files_dir, sub)
+            if not os.path.isdir(folder):
+                continue
+            for name in os.listdir(folder):
+                path = os.path.join(folder, name)
+                try:
+                    if os.path.isfile(path):
+                        freed += os.path.getsize(path)
+                        os.remove(path)
+                except OSError:
+                    pass
+        if freed:
+            kodiutil.log("Telegram: borrados %d MB de vídeos que habían quedado" % (freed // (1024 * 1024)))
+
     def find(self, titles, year=None, season=None, episode=None):
         if not self.ready():
+            return []
+        if time.time() < getattr(self, "_slow_until", 0):
+            kodiutil.log("Telegram no contestó hace poco: esta vez no se busca")
             return []
         from ..torrent_finder import allowed_qualities
         wanted = allowed_qualities()
@@ -354,6 +382,11 @@ class Engine(object):
         for text in matcher.queries(titles, year, season, episode):
             try:
                 messages = self._search_raw(text)
+            except TdTimeout as exc:
+                # Sin respuesta: las demás búsquedas esperarían lo mismo cada una (25 s).
+                kodiutil.log("Telegram no contesta (%s): no se busca más en 10 minutos" % exc)
+                self._slow_until = time.time() + self.SLOW_FOR
+                break
             except TdError as exc:
                 kodiutil.log("Telegram búsqueda '%s' falló: %s" % (text, exc))
                 continue
@@ -392,12 +425,13 @@ class Engine(object):
             raise TdError("El mensaje ya no contiene el vídeo")
         return media
 
-    def download_from(self, file_id, offset):
+    def download_from(self, file_id, offset, limit=0):
+        """Pide a TDLib bajar desde `offset`; `limit` bytes como mucho (0 = hasta el final)."""
         file_id = int(file_id)
         with self._streamed_lock:
             self.streamed.add(file_id)
         self._need().call({"@type": "downloadFile", "file_id": file_id, "priority": 32,
-                           "offset": int(offset), "limit": 0, "synchronous": False}, timeout=15)
+                           "offset": int(offset), "limit": int(limit), "synchronous": False}, timeout=15)
 
     def ready_bytes(self, file_id, offset):
         res = self._need().call({"@type": "getFileDownloadedPrefixSize", "file_id": int(file_id), "offset": int(offset)}, timeout=10)

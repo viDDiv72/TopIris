@@ -92,7 +92,7 @@ def ensure_installed():
     return False
 
 
-def build_url(magnet, kind, tmdb_id, season=None, episode=None, token=None):
+def build_url(magnet, kind, tmdb_id, season=None, episode=None, token=None, file_index=None):
     params = [("uri", magnet)]
     if kind == "tv" and season is not None and episode is not None:
         params += [("type", "episode"), ("show", str(tmdb_id)), ("season", str(season)), ("episode", str(episode)), ("tmdb", str(tmdb_id))]
@@ -100,17 +100,21 @@ def build_url(magnet, kind, tmdb_id, season=None, episode=None, token=None):
         params += [("type", "movie"), ("tmdb", str(tmdb_id))]
     # La reanudación la gestiona Iris; así Elementum no pregunta por su cuenta.
     params.append(("doresume", "false"))
+    if isinstance(file_index, int) and file_index >= 0:
+        # Archivo del capítulo dentro del torrent, tal como lo da Torrentio/Peerflix (1.3.8):
+        # en los torrents de temporada entera, Elementum ya no tiene que adivinarlo.
+        params.append(("oindex", str(file_index)))
     if token:
         params.append(("resolution_token", token))  # Elementum avisa con esto si no arranca (ver playback.py)
     return "plugin://%s/play?%s" % (ELEMENTUM, urllib.parse.urlencode(params, quote_via=urllib.parse.quote))
 
 
-def play(magnet, kind, tmdb_id, listitem=None, season=None, episode=None, token=None):
+def play(magnet, kind, tmdb_id, listitem=None, season=None, episode=None, token=None, file_index=None):
     if not ensure_installed():
         return False
     _remember(magnet)
     _sent["hash"] = info_hash(magnet)
-    url = build_url(magnet, kind, tmdb_id, season, episode, token)
+    url = build_url(magnet, kind, tmdb_id, season, episode, token, file_index)
     kodiutil.log("Elementum -> %s" % url[:200])
     try:
         if listitem is not None:

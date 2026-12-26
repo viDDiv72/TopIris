@@ -37,6 +37,18 @@ def following(show, season, episode):
     return s, e, info(show.get("id"), s, e)
 
 
+GOING_ON = ("Returning Series", "In Production", "Planned", "Pilot")
+
+
+def end_text(show):
+    """Aviso cuando no hay capítulo siguiente. Si TMDB dice que la serie sigue, no se dice
+    «finalizada» (1.3.8); si no lo sabe, como siempre."""
+    title = tmdb.title_of(show)
+    if show.get("status") in GOING_ON:
+        return "No hay más capítulos por ahora: %s continúa" % title
+    return "Serie finalizada: %s" % title
+
+
 def info(tmdb_id, season, episode):
     """Ficha del capítulo; vacía si TMDB no responde (entonces se trata como ya estrenado)."""
     try:

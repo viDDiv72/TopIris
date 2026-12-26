@@ -986,7 +986,8 @@ def _choose_until_it_plays(choices, failed, ask, kind, tmdb_id, season, episode,
             sent = _play_tg_item(item, kind, tmdb_id, season, episode)
         else:
             sent = _play_magnet(torrent_finder.magnet(item), kind, tmdb_id, season, episode, label,
-                                item.get("release") or "", bool(item.get("dead")), watcher.token)
+                                item.get("release") or "", bool(item.get("dead")), watcher.token,
+                                item.get("file_index"))
         if sent and watcher.wait():
             return
         resume.take_pending()
@@ -1030,7 +1031,7 @@ def play_torrent():
     _play_magnet(p("magnet"), p("kind"), p("id"), _opt_int("s"), _opt_int("e"), p("title"), p("file", ""), bool(p("dead")))
 
 
-def _play_magnet(magnet, kind, tmdb_id, season, episode, label=None, filename="", dead=False, token=None):
+def _play_magnet(magnet, kind, tmdb_id, season, episode, label=None, filename="", dead=False, token=None, file_index=None):
     """Reproduce con AllDebrid si está vinculado y ya tiene el torrent; si no, con Elementum.
 
     Devuelve False si no se ha podido ni intentar."""
@@ -1040,7 +1041,7 @@ def _play_magnet(magnet, kind, tmdb_id, season, episode, label=None, filename=""
     li, art, name = _play_item(kind, tmdb_id, season, episode, label)
     _start_point(kind, tmdb_id, season, episode, name, art)
     if not direct:
-        return elementum_link.play(magnet, kind, tmdb_id, li, season, episode, token)
+        return elementum_link.play(magnet, kind, tmdb_id, li, season, episode, token, file_index)
     li.setPath(direct)
     li.setContentLookup(False)
     li.setProperty("IsPlayable", "true")
@@ -1073,10 +1074,34 @@ def play_tg():
     _play_tg_item(item, p("kind"), p("id"), _opt_int("s"), _opt_int("e"))
 
 
+TG_SPACE_MARGIN = 500 * 1024 * 1024  # se deja libre siempre medio giga para Kodi
+
+
+def _tg_space_short(item):
+    """Texto del aviso si el aparato no tiene sitio para el vídeo de Telegram; "" si cabe.
+
+    Mientras se ve, el vídeo se va guardando en el aparato (se borra al acabar): si no cabe,
+    se llenaría y Kodi podría cerrarse (1.3.8)."""
+    import shutil
+    size = int(item.get("size") or 0)
+    try:
+        free = shutil.disk_usage(kodiutil.profile_path()).free
+    except (OSError, AttributeError):
+        return ""
+    if not size or free >= size + TG_SPACE_MARGIN:
+        return ""
+    gb = lambda n: "%.1f GB" % (n / 1024.0 ** 3)
+    return "No hay sitio en el aparato para este vídeo (ocupa %s y quedan %s libres). Elige otro enlace." % (gb(size), gb(free))
+
+
 def _play_tg_item(item, kind, tmdb_id, season, episode):
     from .tg import remote
     if not remote.is_ready():
         kodiutil.ok("Telegram no está conectado. Conéctalo en Ajustes > Telegram.")
+        return False
+    short = _tg_space_short(item)
+    if short:
+        kodiutil.notify(short, error=True, ms=8000)
         return False
     stream = remote.stream_url(item)
     li, art, name = _play_item(kind, tmdb_id, season, episode)

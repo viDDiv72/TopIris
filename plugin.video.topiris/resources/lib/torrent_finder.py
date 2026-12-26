@@ -94,6 +94,26 @@ def _quality(text):
     return "?"
 
 
+# 1.3.8: la resolución se mira primero en el nombre del archivo. Si no la dice y es una copia
+# antigua (XviD, .avi, BDrip...), es baja calidad aunque el proveedor la llame «1080p».
+_RES_IN_NAME = re.compile(r"2160p?|(?<![a-z0-9])4k\b|\buhd|1080[pi]?|full ?hd|\bfhd\b|720p?\b|microhd", re.I)
+_OLD_COPY = re.compile(r"xvid|divx|\.avi\b|\bbd-?rip\b|\bbr-?rip\b|\bhd-?rip\b|dvd-?rip|\[blu-?ray\]|blu-?ray rip", re.I)
+_LATINO = re.compile(r"\blatino\b|\blatam\b|\blat\b", re.I)
+_CASTELLANO = re.compile(r"castellano|\bcast\b", re.I)
+
+
+def _quality_of(name, title):
+    if not _RES_IN_NAME.search(title) and _OLD_COPY.search(title):
+        return "SD"
+    return _quality(name + " " + title)
+
+
+def is_latino(item):
+    """True si el nombre dice que es latino (y no dice también castellano)."""
+    text = "%s %s" % (item.get("title") or "", item.get("release") or "")
+    return bool(_LATINO.search(text)) and not _CASTELLANO.search(text)
+
+
 def _number(raw):
     raw = raw.replace(",", ".")
     try:
@@ -149,7 +169,7 @@ def _parse(provider, stream):
         "file_index": stream.get("fileIdx"),
         "release": _release_name(stream, lines),
         "title": lines[0].strip() if lines else "",
-        "quality": _quality(name + " " + title),
+        "quality": _quality_of(name, title),
         "peers": _peers(stream, full),
         "size": _size(full),
         "site": site.group(1).strip() if site else "",
@@ -238,7 +258,7 @@ def find(kind, imdb_id, season=None, episode=None, with_dead=False):
 
     minimum = max(1, kodiutil.setting_int("min_peers", 1))
     wanted = allowed_qualities()
-    alive = drop_weak([x for x in unique if x["peers"] >= minimum and x["quality"] in wanted])
+    alive = drop_weak([x for x in unique if x["peers"] >= minimum and x["quality"] in wanted and not is_latino(x)])
     hidden = len(unique) - len(alive)
 
     # De cada proveedor y calidad solo quedan los que más peers tienen (por defecto 2).

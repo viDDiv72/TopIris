@@ -28,6 +28,12 @@ def warm_lists(monitor):
         catalog.check_updates()
     except Exception as exc:
         kodiutil.log("Catálogo: fallo al descargar (%s)" % exc)
+    try:
+        # Copias de TMDB de más de 7 días: se limpian una vez al arrancar Kodi (1.3.8).
+        from resources.lib import catalog_tmdb
+        catalog_tmdb.purge_cache()
+    except Exception as exc:
+        kodiutil.log("Caché de TMDB: no se pudo limpiar (%s)" % exc)
 
 
 class EndWatcher(xbmc.Player):
@@ -151,7 +157,7 @@ def play_next(key, player, now=False):
         kodiutil.log("Siguiente capítulo: %s" % exc)
         return
     if not nxt:
-        kodiutil.notify("Serie finalizada: %s" % tmdb.title_of(show), ms=6000)
+        kodiutil.notify(episodes.end_text(show), ms=6000)
         return
     premiere = episodes.premiere(nxt[2])
     if premiere:

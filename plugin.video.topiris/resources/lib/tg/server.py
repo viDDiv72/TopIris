@@ -17,6 +17,9 @@ from .tdclient import TdError
 PORTS = range(38755, 38766)
 CHUNK = 512 * 1024
 STALL_LIMIT = 120.0
+# Se baja solo un tramo por delante de lo que se está viendo (1.3.8). Antes se bajaba el vídeo
+# entero a toda velocidad: uno de 2 GB ocupaba 1,1 GB del aparato al minuto de verlo.
+READ_AHEAD = 300 * 1024 * 1024
 
 
 def port_file():
@@ -183,15 +186,20 @@ class _Handler(BaseHTTPRequestHandler):
     def _pump(self, fid, pos, end):
         local_path = ""
         requested_at = None
+        requested_until = -1   # hasta dónde se ha pedido a TDLib
         waiting_since = None
         try:
             while pos <= end:
                 avail = ENGINE.ready_bytes(fid, pos)
+                now = time.time()
+                if pos + READ_AHEAD // 2 > requested_until:
+                    # Se ha visto la mitad del tramo pedido: se pide el siguiente sin parar el vídeo.
+                    ENGINE.download_from(fid, pos, READ_AHEAD)
+                    requested_at, requested_until = now, pos + READ_AHEAD
                 if avail <= 0:
-                    now = time.time()
-                    if requested_at is None or now - requested_at > 15:
-                        ENGINE.download_from(fid, pos)
-                        requested_at = now
+                    if now - requested_at > 15:
+                        ENGINE.download_from(fid, pos, READ_AHEAD)
+                        requested_at, requested_until = now, pos + READ_AHEAD
                     waiting_since = waiting_since or now
                     if now - waiting_since > STALL_LIMIT:
                         kodiutil.log("Telegram stream: sin datos tras %ds, corto" % STALL_LIMIT)
