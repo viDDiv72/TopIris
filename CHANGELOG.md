@@ -1,6 +1,7 @@
 # Cambios de Iris
 
-## 1.3.10~beta1
+## 1.3.10
+Publicada desde 1.3.10~beta1:
 - Telegram en Android: el motor que se descarga se comprueba con su huella antes de instalarlo, igual que en Windows.
 - Telegram: el motor se guarda primero con otro nombre y se renombra al terminar; si aun así no carga, se descarga de nuevo (como mucho una vez por semana). Antes, un cierre de Kodi en ese momento dejaba Telegram roto.
 - Imágenes de Iris comprimidas sin perder nada (mismos píxeles y mismos datos de color): el paquete baja de unos 17 a unos 13 MB.
