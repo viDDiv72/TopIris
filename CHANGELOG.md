@@ -1,6 +1,7 @@
 # Cambios de Iris
 
-## 1.3.12~beta1
+## 1.3.12
+Publicada desde 1.3.12~beta1:
 - Telegram: con un vídeo en marcha al actualizar Iris, Kodi aún podía tener que matarlo (el arreglo de la 1.3.11 no bastaba en Windows): ahora el vídeo se envía en trozos que miran si Iris se está parando, y las preguntas pendientes al motor de Telegram terminan al cerrarlo.
 - Telegram: ya no se manda nada al motor después de cerrarlo (podía cerrar Kodi).
 - Si empieza otro vídeo sin pararse el de Iris, Iris deja de apuntar su progreso en el capítulo.
