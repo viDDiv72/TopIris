@@ -1,5 +1,10 @@
 # Cambios de Iris
 
+## Listas de GitHub (26/12/2026, no cambia el add-on)
+- El «no» de Torrentio se apunta 7 días: no se le vuelve a preguntar por lo mismo y esos títulos van directos a Peerflix.
+- Si Torrentio no contesta en 10 minutos seguidos, o Peerflix en 20, la revisión deja de esperarles, publica y termina (antes se pasaba horas esperando).
+- Tres revisiones al día en vez de una.
+
 ## 1.3.12
 Publicada desde 1.3.12~beta1:
 - Telegram: con un vídeo en marcha al actualizar Iris, Kodi aún podía tener que matarlo (el arreglo de la 1.3.11 no bastaba en Windows): ahora el vídeo se envía en trozos que miran si Iris se está parando, y las preguntas pendientes al motor de Telegram terminan al cerrarlo.

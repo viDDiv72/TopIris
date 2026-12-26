@@ -11,7 +11,11 @@ name: Catálogo diario
 
 on:
   schedule:
+    # Tres veces al día (26/12/2026): Torrentio deja de contestar a GitHub tras unos
+    # 3.000 títulos y vuelve a las pocas horas; cada ejecución para en cuanto se bloquea.
     - cron: "17 4 * * *"
+    - cron: "17 12 * * *"
+    - cron: "17 20 * * *"
   workflow_dispatch:
     inputs:
       movie_pages:

@@ -98,6 +98,14 @@ def _lane_providers():
 torrent_finder.providers = _lane_providers
 PEER_REST = 300   # si Peerflix sigue saturado, la cola lenta descansa 5 minutos y repite el título
 PEER_TRIES = 3
+# 26/12/2026: Torrentio deja de contestar a GitHub tras unos 3.000 títulos y Peerflix casi no
+# contesta nunca; la ejecución se pasaba horas esperando y lo que Torrentio no tenía se le
+# volvía a preguntar al día siguiente. Ahora:
+#  - el «no» de Torrentio se apunta (TIO_NO) y, mientras valga, el título va directo a Peerflix;
+#  - si un proveedor no contesta en un rato seguido, se deja de esperarle y se publica.
+TIO_NO = "tno"
+TIO_GIVEUP = 10 * 60
+PEER_GIVEUP = 20 * 60
 
 
 def tmdb(path, **params):
@@ -284,8 +292,17 @@ def due(entry, row, now, today, fresh=False):
     return now - entry.get("ts", 0) > wait
 
 
-def check(kind, row, entry, deadline, only=None):
-    if time.time() > deadline:
+def tio_no_fresh(entry, row, now, today, fresh=False):
+    """True si Torrentio ya dijo que no hace poco: no se le vuelve a preguntar (va a Peerflix)."""
+    when = (entry or {}).get(TIO_NO)
+    if not when or not (entry or {}).get("imdb"):
+        return False
+    wait = RECHECK_NO_NEW if fresh or is_new(row, today) else RECHECK_NO
+    return now - when <= wait
+
+
+def check(kind, row, entry, deadline, only=None, stop=None):
+    if time.time() > deadline or (stop is not None and stop.is_set()):
         return None
     _LANE.only = only
     imdb = (entry or {}).get("imdb") or ""
@@ -398,6 +415,7 @@ def main():
                 state[key] = entry
             return False
         entry.update({"ok": bool(res["ok"]), "ts": int(time.time())})
+        entry.pop(TIO_NO, None)  # ya hay respuesta completa
         if res["ok"]:
             entry["row"] = row
             if key in spain_dates:
@@ -419,6 +437,9 @@ def main():
     def peer_lane():
         """Cola lenta: solo Peerflix, para lo que Torrentio no tiene."""
         while True:
+            if time.time() - last_ok["Peerflix"] > PEER_GIVEUP:
+                print("  Peerflix no ha contestado en %d min: la cola lenta se deja para la próxima vez" % (PEER_GIVEUP // 60), flush=True)
+                return
             try:
                 key, kind, row = peer_queue.get(timeout=5)
             except queue_mod.Empty:
@@ -435,6 +456,9 @@ def main():
                     print("  %s (Peerflix): error %s" % (key, exc), flush=True)
                     res = None
                 if res is not None and (res["ok"] or res["sure"]):
+                    last_ok["Peerflix"] = time.time()
+                    break
+                if time.time() - last_ok["Peerflix"] > PEER_GIVEUP:
                     break
                 if attempt + 1 < PEER_TRIES and time.time() + PEER_REST < deadline:
                     print("  Peerflix no contesta: la cola lenta descansa %d min" % (PEER_REST // 60), flush=True)
@@ -442,17 +466,28 @@ def main():
                     with lock:
                         torrent_finder.reset_limits()
             with lock:
-                if res is None:
-                    count["skipped"] += 1
+                if res is None or not (res["ok"] or res["sure"]):
+                    count["skipped"] += 1  # conserva el «no» de Torrentio: la próxima vez, directo a Peerflix
                 elif record(key, row, res) and res["ok"]:
                     count["peer_found"] += 1
                 maybe_push()
 
+    # Lo que Torrentio ya dijo que no hace poco va directo a la cola de Peerflix.
+    direct = [(key, kind, row) for key, kind, row in pending
+              if tio_no_fresh(state.get(key), row, started, today, fresh=key in spain_dates)]
+    direct_keys = {key for key, _kind, _row in direct}
+    pending_tio = [item for item in pending if item[0] not in direct_keys]
+    for item in direct:
+        peer_queue.put(item)
+    print("Para Torrentio: %d · directos a Peerflix (Torrentio ya dijo que no): %d" % (len(pending_tio), len(direct)), flush=True)
+    last_ok = {"Torrentio": time.time(), "Peerflix": time.time()}
+    tio_stop = threading.Event()
+
     lane = threading.Thread(target=peer_lane, name="Peerflix-lento", daemon=True)
     lane.start()
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futures = {pool.submit(check, kind, row, state.get(key), deadline, "Torrentio"): (key, kind, row)
-                   for key, kind, row in pending}
+        futures = {pool.submit(check, kind, row, state.get(key), deadline, "Torrentio", tio_stop): (key, kind, row)
+                   for key, kind, row in pending_tio}
         for fut in as_completed(futures):
             key, kind, row = futures[fut]
             try:
@@ -461,6 +496,11 @@ def main():
                 print("  %s: error %s" % (key, exc), flush=True)
                 res = None
             with lock:
+                if res is not None and (res["ok"] or res["sure"]):
+                    last_ok["Torrentio"] = time.time()  # Torrentio ha contestado de verdad
+                elif not tio_stop.is_set() and time.time() - last_ok["Torrentio"] > TIO_GIVEUP:
+                    tio_stop.set()
+                    print("  Torrentio no ha contestado en %d min: se deja para la próxima vez" % (TIO_GIVEUP // 60), flush=True)
                 if res is None:
                     count["skipped"] += 1  # se acabó el tiempo (o falló TMDB): se hará mañana
                     continue
@@ -470,13 +510,14 @@ def main():
                     # Torrentio no tiene nada: le toca a Peerflix, en su cola lenta.
                     entry = state.get(key) or {}
                     entry["imdb"] = res["imdb"]
+                    entry[TIO_NO] = int(time.time())
                     state[key] = entry
                     peer_queue.put((key, kind, row))
                 else:
                     record(key, row, res)
                 if count["done"] % 200 == 0:
                     print("  %d/%d comprobados en Torrentio (%d nuevos con enlaces, %d sin respuesta, %d esperando a Peerflix) · %d min" % (
-                        count["done"], len(pending), count["found"], count["unsure"], peer_queue.qsize(),
+                        count["done"], len(pending_tio), count["found"], count["unsure"], peer_queue.qsize(),
                         (time.time() - started) // 60), flush=True)
                 maybe_push()
     main_done.set()
